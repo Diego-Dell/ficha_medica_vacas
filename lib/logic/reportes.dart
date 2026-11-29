@@ -455,12 +455,8 @@ class Reportes {
     var observaciones = <ObservacionCuidado>[];
     if (!_probarSinCuidados) {
       final cuidados = _cuidadosPrueba ?? Cuidados.instance;
-      try {
-        aplicaciones = await cuidados.aplicacionesDe(animal);
-        observaciones = await cuidados.observacionesDe(animal);
-      } on Object {
-        // Si el módulo de cuidados no está conectado en este entorno, continúa con lo clínico y preventivo.
-      }
+      aplicaciones = await intentar('Aplicaciones', () => cuidados.aplicacionesDe(animal));
+      observaciones = await intentar('Observaciones', () => cuidados.observacionesDe(animal));
     }
 
     final valoracion = valoracionesPorAnimal([animal], reproductivos)[animal.id] ??

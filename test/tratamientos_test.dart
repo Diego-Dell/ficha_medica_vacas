@@ -18,6 +18,7 @@ import 'package:ficha_medica_vacas/screens/veterinario/prevencion_screen.dart';
 import 'package:ficha_medica_vacas/widgets/historial_tratamientos.dart';
 import 'package:ficha_medica_vacas/widgets/vetlink.dart';
 
+import 'package:ficha_medica_vacas/screens/ganado/avisos_screen.dart';
 import 'apoyo.dart';
 
 void main() {
@@ -202,6 +203,10 @@ void main() {
     final datos = DatosVistaPrevia();
     await datos.inicializar();
     final lucera = Animal.fromMap(datos.animales.first);
+    const diagnostico = 'Diagnóstico de ejemplo\ncon una segunda línea';
+    datos.atenciones.first['detalle'] =
+        'Signos observados: signo de prueba\nDiagnóstico: $diagnostico\nIndicaciones: indicación de prueba';
+    datos.atenciones.add({...datos.atenciones.first, 'id': 'sin-detalle', 'detalle': 'Signos observados: signo antiguo'});
     await abrir(tester, TratamientoScreen(animal: lucera));
     await tocar(tester, 'Guardar tratamiento');
     expect(find.text('Campo obligatorio'), findsNWidgets(2));
@@ -212,10 +217,12 @@ void main() {
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).first);
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
-    await tocar(
-      tester,
-      '${fechaCorta(DateTime.parse(datos.atenciones.first['fecha'] as String).toLocal())} · Diagnóstico',
-    );
+    expect(find.text('Sin detalle registrado').hitTestable(), findsOneWidget);
+    final fecha = DateTime.parse(datos.atenciones.first['fecha'] as String).toLocal();
+    expect(find.text('${fechaCorta(fecha)} · Diagnóstico').hitTestable(), findsNWidgets(2));
+    expect(find.textContaining('Signos observados:'), findsNothing);
+    expect(find.textContaining('Indicaciones:'), findsNothing);
+    await tocar(tester, diagnostico);
     final campos = find.byType(TextFormField);
     for (final (i, texto) in [
       'Nuevo medicamento',
@@ -232,16 +239,21 @@ void main() {
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).last);
     await tester.tap(find.byType(DropdownButtonFormField<String>).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ml').last);
+    await tester.tap(find.text('L').last);
     await tester.pumpAndSettle();
     expect(find.text('Total de dosis: 10'), findsOneWidget);
+    await tocar(tester, 'horas');
+    await tocar(tester, 'meses');
+    expect(find.text('Total de dosis: 1'), findsOneWidget);
+    await tocar(tester, 'días');
+    await tocar(tester, 'meses');
     await tocar(tester, 'Guardar tratamiento');
     expect(find.text('Registro guardado'), findsOneWidget);
     expect(datos.tratamientos.last['dosis'], 1.5);
     expect(datos.tratamientos.last['retiro'], 'Retiro de prueba');
-    expect(datos.tratamientos.last['unidad'], 'ml');
-    expect(datos.tratamientos.last['frecuencia'], '12 h');
-    expect(datos.tratamientos.last['duracion'], '5 días');
+    expect(datos.tratamientos.last['unidad'], 'L');
+    expect(datos.tratamientos.last['frecuencia'], '12 meses');
+    expect(datos.tratamientos.last['duracion'], '5 meses');
     expect(tester.takeException(), isNull);
   });
 
@@ -263,13 +275,20 @@ void main() {
       expect(datos.prevenciones.last['estado'], 'pendiente');
       await abrir(
         tester,
-        SingleChildScrollView(child: HistorialTratamientos(animal: lucera)),
+        const AvisosScreen(),
       );
       await tocar(tester, 'Completar control');
       await tocar(tester, 'Completar control');
+      expect(find.text('Campo obligatorio'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'Seguimiento sin novedades');
+      await tocar(tester, 'Completar control');
       expect(find.text('Registro guardado'), findsOneWidget);
       expect(datos.prevenciones.first['estado'], 'realizada');
+      expect(datos.prevenciones.first['resultado'], 'Seguimiento sin novedades');
       expect(datos.prevenciones.first['nombre'], 'Control de seguimiento');
+      await abrir(tester, SingleChildScrollView(child: HistorialTratamientos(animal: lucera)));
+      expect(find.text('Resultado: Seguimiento sin novedades'), findsOneWidget);
+      expect(find.text('Completar control'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

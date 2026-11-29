@@ -30,7 +30,11 @@ class _AvisosScreenState extends State<AvisosScreen> {
     return avisosDeGranja(animales, prevenciones);
   }
 
-  void _recargar() => setState(() => _avisos = _cargar());
+  void _recargar() {
+    setState(() {
+      _avisos = _cargar();
+    });
+  }
 
   Future<void> _abrir(Widget pantalla) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => pantalla));
@@ -144,7 +148,7 @@ class _AvisosScreenState extends State<AvisosScreen> {
                               ),
                             if (!aviso.prevencion.esControl && puedeAplicar)
                               TextButton(
-                                onPressed: () => _abrir(AplicacionScreen(animal: aviso.animal)),
+                                onPressed: () => _abrir(AplicacionScreen(animal: aviso.animal, indicacionId: aviso.prevencion.id)),
                                 child: const Text('Registrar aplicación'),
                               ),
                           ]),

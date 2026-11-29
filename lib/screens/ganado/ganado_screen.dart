@@ -137,7 +137,6 @@ class _GanadoScreenState extends State<GanadoScreen> {
             for (final e in aptitudes.entries)
               if (e.key.isNotEmpty)
                 _filtroEstado(e.value, e.key, _aptitud, (v) => _aptitud = v),
-            _filtroEstado('En observación', 'EnObservacion', _aptitud, (v) => _aptitud = v),
           ]),
         ),
         const SizedBox(height: 12),

@@ -90,6 +90,17 @@ void main() {
   });
   tearDown(() => Administracion.instance.usarCliente(null));
 
+  testWidgets('La casa vuelve de Granjas al panel general del administrador', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AdministracionScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NavigationDestination).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NavigationDestination).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Cuentas y accesos'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Inicio sintetizado: dos solicitudes, tres pestañas y sin acciones duplicadas',
     (tester) async {
@@ -100,6 +111,14 @@ void main() {
       expect(find.text('Pendiente 3'), findsNothing);
       expect(find.text('Gestionar cuentas y accesos'), findsNothing);
       expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.text('Cuentas y accesos'), findsOneWidget);
+      expect(find.text('Confirmar granjas'), findsOneWidget);
+      expect(find.text('Operaciones como administrador'), findsNothing);
+      await tester.tap(find.byTooltip('Cambiar de granja'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gestión general'), findsOneWidget);
+      await tester.tap(find.text('Gestión general'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Granjas').last);
       await tester.pumpAndSettle();
       expect(find.text('Pendiente 3'), findsOneWidget);

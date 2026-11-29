@@ -76,8 +76,8 @@ class IndicacionTratamiento {
       return 'Ingresá una dosis entre 0,001 y 9999999,999';
     }
     if (unidadValida(unidad) == null) return 'Elegí una unidad de la lista';
-    if (!formatoCada(frecuencia)) return 'Indicá cada cuántas horas (por ejemplo 24)';
-    if (!formatoDuracion(duracion)) return 'Indicá la duración en días (por ejemplo 5)';
+    if (!formatoCada(frecuencia)) return 'Elegí un intervalo en horas, días o meses';
+    if (!formatoDuracion(duracion)) return 'Indicá la duración en días o meses';
     if (unidad.trim().length > 30 ||
         via.trim().length > 60 ||
         frecuencia.trim().length > 100 ||

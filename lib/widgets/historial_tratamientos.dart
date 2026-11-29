@@ -208,16 +208,7 @@ class _HistorialTratamientosState extends State<HistorialTratamientos> {
                           ),
                           if (p.realizada != null)
                             Text('Realizado: ${fechaCorta(p.realizada!)}'),
-                          if (editar && p.pendiente && p.esControl)
-                            TextButton(
-                              onPressed: () => _abrir(
-                                PrevencionScreen(
-                                  animal: widget.animal,
-                                  control: p,
-                                ),
-                              ),
-                              child: const Text('Completar control'),
-                            ),
+                          if (p.resultado?.isNotEmpty == true) Text('Resultado: ${p.resultado}'),
                         ],
                       ),
                     ),

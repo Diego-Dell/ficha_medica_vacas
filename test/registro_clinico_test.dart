@@ -48,6 +48,13 @@ void main() {
 
   testWidgets('Clínica valida y guarda los tres campos sin perder información', (tester) async {
     await abrir(tester);
+    final selectorTipo = find.byKey(const ValueKey('Tipo de atención *:Diagnostico'));
+    await tester.ensureVisible(selectorTipo);
+    await tester.tap(selectorTipo);
+    await tester.pumpAndSettle();
+    expect(find.text('Control'), findsNothing);
+    expect(find.text('Evolución').hitTestable(), findsOneWidget);
+    await tocar(tester, 'Diagnóstico');
     await tocar(tester, 'Guardar registro');
     expect(pedidos, isEmpty);
     expect(find.text('Campo obligatorio'), findsNWidgets(2));

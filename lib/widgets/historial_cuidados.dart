@@ -32,13 +32,10 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
 
   // 2. Corrección: pide los datos nuevos y el motivo; la base guarda el dato anterior.
   Future<void> _corregirAplicacion(AplicacionCuidado a) async {
-    final dosis = TextEditingController(text: '${a.dosis}');
-    final unidad = TextEditingController(text: a.unidad);
     final observacion = TextEditingController(text: a.observacion ?? '');
     final motivo = TextEditingController();
     final guardar = await _dialogo('Corregir aplicación', [
-      _campo('Dosis', dosis, numerico: true),
-      _campo('Unidad', unidad),
+      Text('Dosis registrada: ${a.dosis} ${a.unidad}'),
       _campo('Observación', observacion),
       _campo('Motivo de la corrección *', motivo),
     ]);
@@ -46,8 +43,8 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
     try {
       await Cuidados.instance.corregirAplicacion(
         aplicacion: a,
-        dosis: double.tryParse(dosis.text.replaceAll(',', '.')) ?? 0,
-        unidad: unidad.text,
+        dosis: a.dosis,
+        unidad: a.unidad,
         observacion: observacion.text,
         motivo: motivo.text,
       );
@@ -96,12 +93,11 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
         ),
       );
 
-  Widget _campo(String etiqueta, TextEditingController control, {bool numerico = false}) => CampoEtiquetado(
+  Widget _campo(String etiqueta, TextEditingController control) => CampoEtiquetado(
         etiqueta: etiqueta,
         child: TextField(
           controller: control,
           decoration: decoracionCampo(),
-          keyboardType: numerico ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
         ),
       );
 

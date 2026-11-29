@@ -359,7 +359,7 @@ void main() {
     expect(find.byType(VistaPreviaReporteScreen), findsOneWidget);
     expect(find.text('Historial sanitario'), findsOneWidget);
     expect(find.text('VetLink · Historial sanitario'), findsOneWidget);
-    expect(find.text('Página 1 de 1'), findsOneWidget);
+    expect(find.text('Vista previa del documento'), findsOneWidget);
     expect(find.text('Visualizar PDF'), findsOneWidget);
     expect(find.text('Compartir'), findsOneWidget);
     expect(find.text('Descargar PDF'), findsOneWidget);
@@ -372,7 +372,7 @@ void main() {
     expect(archivoDescargado, 'historial_0842_los_pinos.pdf');
     expect(bytesDescargados, isNotNull);
     expect(utf8.decode(bytesDescargados!.take(5).toList()), '%PDF-');
-    expect(find.text('PDF guardado en Descargas'), findsOneWidget);
+    expect(find.text('PDF guardado'), findsOneWidget);
     expect(find.text('Abrir'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -388,12 +388,14 @@ void main() {
     await tocar(tester, 'Reportes');
     expect(find.byType(ReportesScreen), findsOneWidget);
 
+    var cancelar = true;
     String? archivoDescargado;
     Uint8List? bytesDescargados;
     await abrir(
       tester,
       ReportesScreen(
         alDescargar: (nombre, bytes) async {
+          if (cancelar) return null;
           archivoDescargado = nombre;
           bytesDescargados = bytes;
           return '/descargas/$nombre';
@@ -403,9 +405,13 @@ void main() {
 
     // Descarga directa desde Descargar reporte.
     await tocar(tester, 'Descargar reporte');
+    expect(find.text('PDF guardado'), findsNothing);
+    expect(archivoDescargado, isNull);
+    cancelar = false;
+    await tocar(tester, 'Descargar reporte');
     expect(archivoDescargado, 'resumen_los_pinos.pdf');
     expect(utf8.decode(bytesDescargados!.take(5).toList()), '%PDF-');
-    expect(find.text('PDF guardado en Descargas'), findsOneWidget);
+    expect(find.text('PDF guardado'), findsOneWidget);
 
     // Vista previa del resumen sanitario (Figma).
     await tocar(tester, 'Resumen sanitario de la granja');
@@ -419,7 +425,7 @@ void main() {
     expect(find.text('Controles vencidos'), findsOneWidget);
     expect(find.text('Bajas'), findsOneWidget);
     expect(find.text('Alerta sanitaria'), findsOneWidget);
-    expect(find.text('Página 1 de 1'), findsOneWidget);
+    expect(find.text('Vista previa del documento'), findsOneWidget);
     expect(find.text('Compartir'), findsOneWidget);
     expect(find.text('Descargar PDF'), findsOneWidget);
 

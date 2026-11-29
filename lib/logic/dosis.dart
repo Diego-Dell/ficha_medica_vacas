@@ -1,5 +1,5 @@
 // 1. Reglas de dosis compartidas por Tratamiento, Prevención y Aplicación (iguales a las de la API).
-const unidadesDosis = ['ml', 'mg', 'g', 'UI', 'mg/kg', 'ml/kg', 'comprimido', 'bolo', 'pomo'];
+const unidadesDosis = ['ml', 'L', 'mg', 'g', 'UI', 'mg/kg', 'ml/kg', 'comprimido', 'bolo', 'pomo'];
 
 String? unidadValida(String? unidad) {
   final buscada = unidad?.trim().toLowerCase();
@@ -9,8 +9,24 @@ String? unidadValida(String? unidad) {
   return null;
 }
 
-// 2. "Cada" se guarda como "N h" y "Duración" como "N días".
-String textoCada(int horas) => '$horas h';
+enum UnidadIntervalo {
+  horas, dias, meses;
+
+  String get etiqueta => this == dias ? 'días' : name;
+
+  static UnidadIntervalo de(String frecuencia) {
+    final texto = frecuencia.toLowerCase();
+    if (texto.contains('mes')) return meses;
+    if (RegExp(r'd[ií]a').hasMatch(texto)) return dias;
+    return horas;
+  }
+}
+
+String textoCada(int cantidad, [UnidadIntervalo unidad = UnidadIntervalo.horas]) => switch (unidad) {
+  UnidadIntervalo.horas => '$cantidad h',
+  UnidadIntervalo.dias => textoDuracion(cantidad),
+  UnidadIntervalo.meses => '$cantidad ${cantidad == 1 ? 'mes' : 'meses'}',
+};
 String textoDuracion(int dias) => '$dias ${dias == 1 ? 'día' : 'días'}';
 
 int? numeroDe(String? texto) {
@@ -18,17 +34,42 @@ int? numeroDe(String? texto) {
   return m == null ? null : int.tryParse(m.group(1)!);
 }
 
-bool formatoCada(String texto) => RegExp(r'^\d{1,3}\s*h$', caseSensitive: false).hasMatch(texto.trim());
-bool formatoDuracion(String texto) => RegExp(r'^\d{1,3}\s*d[ií]as?$', caseSensitive: false).hasMatch(texto.trim());
+bool formatoCada(String texto) => RegExp(r'^([1-9]\d{0,2})\s*(?:h|d[ií]as?|mes(?:es)?)$', caseSensitive: false).hasMatch(texto.trim());
+bool formatoDuracion(String texto) => RegExp(r'^[1-9]\d{0,2}\s*(?:d[ií]as?|mes(?:es)?)$', caseSensitive: false).hasMatch(texto.trim());
 
 // 3. Total de dosis: duración en horas dividida por cada cuántas horas.
-int? totalDosis(String? frecuencia, String? duracion) {
+int? totalDosis(String? frecuencia, String? duracion, {DateTime? inicio}) {
   if (frecuencia != null && frecuencia.toLowerCase().contains('única')) return 1;
+  double? horasDuracion = _horas(duracion, 24);
+  if (UnidadIntervalo.de(duracion ?? '') == UnidadIntervalo.meses) {
+    final meses = numeroDe(duracion);
+    if (inicio == null || meses == null || meses < 1 || meses > 999) return null;
+    final desde = DateTime.utc(inicio.year, inicio.month, inicio.day);
+    horasDuracion = _sumarMeses(desde, meses).difference(desde).inHours.toDouble();
+  }
+  if (UnidadIntervalo.de(frecuencia ?? '') == UnidadIntervalo.meses) {
+    final paso = numeroDe(frecuencia);
+    final dias = horasDuracion == null ? null : (horasDuracion / 24).toInt();
+    if (inicio == null || paso == null || paso < 1 || dias == null || dias < 1) return null;
+    final fin = DateTime.utc(inicio.year, inicio.month, inicio.day + dias);
+    var total = 1;
+    while (true) {
+      final siguiente = _sumarMeses(inicio, paso * total);
+      if (!siguiente.isBefore(fin)) return total;
+      total++;
+    }
+  }
   final horas = _horas(frecuencia, 1);
-  final total = _horas(duracion, 24);
+  final total = horasDuracion;
   if (horas == null || total == null || horas <= 0 || total <= 0) return null;
   final n = (total / horas).ceil();
   return n < 1 ? 1 : n;
+}
+
+DateTime _sumarMeses(DateTime inicio, int meses) {
+  final mes = inicio.month + meses;
+  final ultimoDia = DateTime.utc(inicio.year, mes + 1, 0).day;
+  return DateTime.utc(inicio.year, mes, inicio.day.clamp(1, ultimoDia));
 }
 
 double? _horas(String? texto, double porDefecto) {

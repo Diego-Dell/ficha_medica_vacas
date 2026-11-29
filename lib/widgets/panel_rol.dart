@@ -126,6 +126,7 @@ class PanelRol extends StatefulWidget {
     this.alRegistrarGranja,
     this.mostrarGanado = true,
     this.menuLateral,
+    this.alVolverAlInicio,
   });
 
   final String rol, granja;
@@ -134,6 +135,7 @@ class PanelRol extends StatefulWidget {
   final VoidCallback? alRegistrarGranja;
   final bool mostrarGanado;
   final Widget? menuLateral;
+  final VoidCallback? alVolverAlInicio;
 
   /// Controla si el encabezado permite cambiar de granja.
   final bool cambiarGranja;
@@ -284,7 +286,10 @@ class _PanelRolState extends State<PanelRol> {
             surfaceTintColor: Colors.transparent,
             height: 72,
             selectedIndex: _pestana.clamp(0, pestanas.length - 1),
-            onDestinationSelected: (i) => setState(() => _pestana = i),
+            onDestinationSelected: (i) {
+              if (i == 0) widget.alVolverAlInicio?.call();
+              setState(() => _pestana = i);
+            },
             destinations: [
               for (final (titulo, icono) in pestanas)
                 NavigationDestination(

@@ -67,6 +67,26 @@ void main() {
     }
   });
 
+  testWidgets('La casa vuelve de Perfil al inicio de cada rol de granja', (tester) async {
+    for (final (rol, panel) in <(RolMiembro, Widget)>[
+      (RolMiembro.dueno, const MiGranjaScreen()),
+      (RolMiembro.veterinario, const SeguimientoVeterinarioScreen(granja: 'Los Pinos')),
+      (RolMiembro.trabajador, const CuidadosHoyScreen(granja: 'Los Pinos')),
+    ]) {
+      entrarALosPinos(rol: rol);
+      simularDatos(tablasEquipo);
+      await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: panel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Perfil').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(NavigationDestination).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Hola'), findsOneWidget);
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
+    }
+  });
+
   for (final ancho in [360.0, 390.0]) {
     testWidgets('Inicios sin desbordamientos y saludo alineado a $ancho', (tester) async {
       tester.view.physicalSize = Size(ancho, 844);

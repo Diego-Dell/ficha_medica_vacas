@@ -240,7 +240,7 @@ class DatosVistaPrevia {
       prevenciones.add(nueva);
       respuesta = _prevencionApi(nueva);
     } else if (ruta.startsWith('/api/prevenciones/') &&
-        ruta.endsWith('/completar-control') &&
+        ruta.endsWith('/completar-con-resultado') &&
         pedido.method == 'POST') {
       final p = prevenciones.firstWhere(
         (p) => p['id'] == pedido.url.pathSegments[2],
@@ -248,6 +248,7 @@ class DatosVistaPrevia {
       p.addAll({
         'estado': 'realizada',
         'fecha_realizacion': datos['fechaRealizacion'],
+        'resultado': datos['resultado'],
         'version': (p['version'] as int) + 1,
       });
       respuesta = null;
@@ -390,6 +391,7 @@ class DatosVistaPrevia {
     'fechaProgramada': fila['fecha_programada'],
     'estado': fila['estado'],
     'fechaRealizacion': fila['fecha_realizacion'],
+    'resultado': fila['resultado'],
     'version': fila['version'],
   };
 }

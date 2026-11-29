@@ -29,6 +29,18 @@ class RegistroClinico {
   // RF-07: versión vista; la API rechaza la corrección si cambió mientras tanto.
   final int? version;
 
+  // El formulario guarda signos, diagnóstico e indicaciones en el mismo detalle.
+  String? get diagnostico {
+    final inicio = RegExp(r'^[ \t]*Diagn[oó]stico[ \t]*:', multiLine: true, caseSensitive: false)
+        .firstMatch(detalle);
+    if (inicio == null) return null;
+    final resto = detalle.substring(inicio.end);
+    final siguiente = RegExp(r'^[ \t]*(?:Indicaciones|Signos observados)[ \t]*:', multiLine: true, caseSensitive: false)
+        .firstMatch(resto);
+    final texto = resto.substring(0, siguiente?.start).trim();
+    return texto.isEmpty ? null : texto;
+  }
+
   String get titulo => reproductivo
       ? {'Valoracion': 'Valoración reproductiva', 'Parto': 'Parto', 'Perdida': 'Pérdida'}[tipo] ?? tipo
       : tiposAtencion[tipo] ?? tipo;

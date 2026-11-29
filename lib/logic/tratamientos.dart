@@ -254,6 +254,7 @@ class Tratamientos {
   Future<String?> completarControl({
     required Animal animal,
     required Prevencion prevencion,
+    required String resultado,
     required DateTime fecha,
   }) async {
     final error = _permiso(animal);
@@ -263,15 +264,17 @@ class Tratamientos {
         !prevencion.esControl) {
       return 'Elegí un control pendiente del mismo animal';
     }
+    if (resultado.trim().isEmpty || resultado.trim().length > 1000) return 'Ingresá un resultado de hasta 1000 caracteres';
     if (fecha.isAfter(DateTime.now())) {
       return 'La realización no puede estar en el futuro';
     }
     try {
       await _pedir(
         'POST',
-        '/api/prevenciones/${prevencion.id}/completar-control',
+        '/api/prevenciones/${prevencion.id}/completar-con-resultado',
         cuerpo: {
           'version': prevencion.version,
+          'resultado': resultado.trim(),
           'fechaRealizacion': fecha.toUtc().toIso8601String(),
         },
       );

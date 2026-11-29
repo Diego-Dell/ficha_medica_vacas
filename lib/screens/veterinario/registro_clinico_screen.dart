@@ -348,7 +348,11 @@ class _RegistroClinicoScreenState extends State<RegistroClinicoScreen> {
                   _opciones(
                     'Tipo de atención *',
                     _tipo,
-                    tiposAtencion,
+                    {
+                      for (final tipo in tiposAtencion.entries)
+                        if (tipo.key != 'Control' || widget.registro?.tipo == 'Control')
+                          tipo.key: tipo.value,
+                    },
                     (v) => _tipo = v,
                   ),
                   if (widget.registro != null)

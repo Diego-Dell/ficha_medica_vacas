@@ -15,6 +15,9 @@ void main() {
       api: 'https://api.test',
       token: () => 'token',
       cliente: MockClient((pedido) async {
+        if (pedido.url.path.endsWith('/aplicaciones')) {
+          return http.Response('[{"id":"app3","prevencionId":"p3","anulado":false}]', 200);
+        }
         if (pedido.url.path.endsWith('/tratamientos')) {
           return http.Response(
             jsonEncode([
@@ -53,6 +56,14 @@ void main() {
               'id': 'p1',
               'fichaBovinaId': 'a1',
               'nombre': 'Vacuna aftosa',
+              'dosis': 2.5,
+              'unidad': 'mL',
+              'estado': 'Pendiente',
+            },
+            {
+              'id': 'p3',
+              'fichaBovinaId': 'a1',
+              'nombre': 'Ya aplicada',
               'estado': 'Pendiente',
             },
             {
@@ -69,7 +80,20 @@ void main() {
     );
     final opciones = await api.indicacionesDe(animal);
     expect(opciones.map((i) => i.id), ['t1', 'p1']);
+    expect(opciones.last.dosis, 2.5);
+    expect(opciones.last.unidad, 'mL');
     expect((await api.indicacionesDe(otro)).map((i) => i.id), ['t2']);
+  });
+
+  test('el trabajador no puede completar una prescripción incompleta', () async {
+    final api = Cuidados(cliente: MockClient((_) async => fail('No debe enviar la aplicación')));
+    for (final datos in [(null, 'mL'), (2.5, '')]) {
+      final indicacion = Indicacion(id: 'p', animalId: animal.id, nombre: 'Vacuna',
+          tipo: 'Prevención', dosis: datos.$1, unidad: datos.$2);
+      await expectLater(api.registrarAplicacion(animal: animal, indicacion: indicacion,
+          cuentaId: 'c1', fecha: DateTime.now(), dosis: 2.5, unidad: 'mL'),
+          throwsA(isA<ErrorCuidados>().having((e) => e.mensaje, 'mensaje', contains('veterinario'))));
+    }
   });
 
   test('rechaza dosis no positiva antes de enviar', () async {
@@ -117,8 +141,8 @@ void main() {
         animalId: 'a1',
         nombre: 'Vacuna',
         tipo: 'Prevención',
-        dosis: null,
-        unidad: null,
+        dosis: 2.5,
+        unidad: 'mL',
       ),
       cuentaId: 'c1',
       fecha: DateTime.now(),

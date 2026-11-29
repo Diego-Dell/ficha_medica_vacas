@@ -37,6 +37,8 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
       _duracion = TextEditingController(),
       _retiro = TextEditingController(),
       _motivo = TextEditingController();
+  UnidadIntervalo _intervalo = UnidadIntervalo.horas;
+  UnidadIntervalo _unidadDuracion = UnidadIntervalo.dias;
   Animal? _animal;
   RegistroClinico? _atencion;
   Future<List<RegistroClinico>>? _atenciones;
@@ -53,8 +55,10 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
       _dosis.text = '${anterior.dosis}';
       _unidad.text = anterior.unidad;
       _via.text = anterior.via;
-      // Cada y Duración se editan como números (horas y días).
+      _intervalo = UnidadIntervalo.de(anterior.frecuencia);
       _frecuencia.text = '${numeroDe(anterior.frecuencia) ?? ''}';
+      _unidadDuracion = UnidadIntervalo.de(anterior.duracion) == UnidadIntervalo.meses
+          ? UnidadIntervalo.meses : UnidadIntervalo.dias;
       _duracion.text = '${numeroDe(anterior.duracion) ?? ''}';
       _retiro.text = anterior.retiro ?? '';
     }
@@ -85,6 +89,31 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
     }
     super.dispose();
   }
+
+  Widget _periodo(String etiqueta, TextEditingController controlador, int maximo,
+      UnidadIntervalo seleccion, List<UnidadIntervalo> opciones, ValueChanged<UnidadIntervalo> alCambiar) =>
+      Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(child: EnteroIndicacion(
+        etiqueta: etiqueta, controlador: controlador, sufijo: '', maximo: maximo,
+      )),
+      const SizedBox(width: 12),
+      Expanded(child: CampoEtiquetado(
+        etiqueta: 'Unidad de tiempo',
+        child: DropdownButtonFormField<UnidadIntervalo>(
+          initialValue: seleccion,
+          isExpanded: true,
+          decoration: decoracionCampo(),
+          items: [for (final unidad in opciones)
+            DropdownMenuItem(value: unidad, child: Text(unidad.etiqueta))],
+          onChanged: (unidad) {
+            if (unidad != null) alCambiar(unidad);
+          },
+        ),
+      )),
+    ],
+  );
 
   Widget _selectorAtencion() => FutureBuilder<List<RegistroClinico>>(
     future: _atenciones,
@@ -126,15 +155,27 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
         child: DropdownButtonFormField<String>(
           key: ValueKey('atencion:${_animal!.id}'),
           initialValue: _atencion?.id,
+          itemHeight: null,
+          isDense: false,
           isExpanded: true,
           decoration: decoracionCampo(pista: 'Elegir atención del animal'),
           items: [
             for (final a in lista)
               DropdownMenuItem(
                 value: a.id,
-                child: Text(
-                  '${fechaCorta(a.fecha)} · ${a.titulo}',
-                  overflow: TextOverflow.ellipsis,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${fechaCorta(a.fecha)} · ${a.titulo}'),
+                      Text(
+                        a.diagnostico ?? 'Sin detalle registrado',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -179,9 +220,9 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
               dosis: double.parse(_dosis.text.trim().replaceAll(',', '.')),
               unidad: _unidad.text,
               via: _via.text,
-              frecuencia: textoCada(int.parse(_frecuencia.text)),
+              frecuencia: textoCada(int.parse(_frecuencia.text), _intervalo),
               inicio: _inicio,
-              duracion: textoDuracion(int.parse(_duracion.text)),
+              duracion: textoCada(int.parse(_duracion.text), _unidadDuracion),
               retiro: _retiro.text,
             ),
           );
@@ -282,32 +323,25 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
                     controlador: _via,
                     maximo: 60,
                   ),
-                  EnteroIndicacion(
-                    etiqueta: 'Cada *',
-                    controlador: _frecuencia,
-                    sufijo: 'horas',
-                    maximo: 720,
-                  ),
+                  _periodo('Cada *', _frecuencia, 720, _intervalo, UnidadIntervalo.values,
+                      (u) => setState(() => _intervalo = u)),
                   FechaIndicacion(
                     etiqueta: 'Inicio *',
                     fecha: _inicio,
                     alCambiar: (v) => setState(() => _inicio = v),
                   ),
-                  EnteroIndicacion(
-                    etiqueta: 'Duración *',
-                    controlador: _duracion,
-                    sufijo: 'días',
-                    maximo: 365,
-                  ),
+                  _periodo('Duración *', _duracion, 365, _unidadDuracion,
+                      const [UnidadIntervalo.dias, UnidadIntervalo.meses],
+                      (u) => setState(() => _unidadDuracion = u)),
                   // Total de dosis calculado; es el que verá el trabajador al aplicar.
                   ListenableBuilder(
                     listenable: Listenable.merge([_frecuencia, _duracion, _dosis, _unidad]),
                     builder: (context, _) {
                       final cada = int.tryParse(_frecuencia.text);
                       final dias = int.tryParse(_duracion.text);
-                      final total = cada == null || dias == null
+                      final total = cada == null || cada < 1 || cada > 720 || dias == null || dias < 1 || dias > 365
                           ? null
-                          : totalDosis(textoCada(cada), textoDuracion(dias));
+                          : totalDosis(textoCada(cada, _intervalo), textoCada(dias, _unidadDuracion), inicio: _inicio);
                       return AvisoVetLink(
                         titulo: total == null
                             ? 'Total de dosis: completá Cada y Duración'

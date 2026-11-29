@@ -1,9 +1,6 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../logic/granjas.dart';
@@ -14,27 +11,13 @@ import '../widgets/vetlink.dart';
 typedef DescargadorPdf = Future<String?> Function(String nombreArchivo, Uint8List bytes);
 
 Future<String?> _guardarPdfPredeterminado(String nombreArchivo, Uint8List bytes) async {
-  try {
-    final uri = await FilePicker.saveFile(
-      dialogTitle: 'Guardar reporte PDF',
-      fileName: nombreArchivo,
-      bytes: bytes,
-      mimeType: 'application/pdf',
-    );
-    if (uri != null) return uri.toString();
-  } on Object {
-    /* En entornos sin selector gráfico se guarda en la carpeta local de la app. */
-  }
-  Directory? carpeta;
-  try {
-    carpeta = await getDownloadsDirectory();
-  } on Object {
-    carpeta = null;
-  }
-  carpeta ??= await getApplicationDocumentsDirectory();
-  final archivo = File('${carpeta.path}/$nombreArchivo');
-  await archivo.writeAsBytes(bytes, flush: true);
-  return archivo.path;
+  final uri = await FilePicker.saveFile(
+    dialogTitle: 'Guardar reporte PDF',
+    fileName: nombreArchivo,
+    bytes: bytes,
+    mimeType: 'application/pdf',
+  );
+  return uri?.toString();
 }
 
 void _mostrarToastPdfDescargado(BuildContext context, ReporteGenerado reporte) {
@@ -51,7 +34,7 @@ void _mostrarToastPdfDescargado(BuildContext context, ReporteGenerado reporte) {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'PDF guardado en Descargas',
+                'PDF guardado',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
               ),
@@ -243,8 +226,8 @@ class _ReportesScreenState extends State<ReportesScreen> {
           datosPrevios: _datos,
         );
         final descargador = widget.alDescargar ?? _guardarPdfPredeterminado;
-        await descargador(reporte.nombreArchivo, reporte.pdf);
-        if (mounted) _mostrarToastPdfDescargado(context, reporte);
+        final destino = await descargador(reporte.nombreArchivo, reporte.pdf);
+        if (destino != null && mounted) _mostrarToastPdfDescargado(context, reporte);
       }, 'No se pudo descargar el reporte PDF. Intentá nuevamente.');
 
   Future<void> _abrirResumenPreview() => _ejecutarReporte(() async {
@@ -684,7 +667,7 @@ class _SelectorAnimalReporteSheetState extends State<_SelectorAnimalReporteSheet
 }
 
 /// 2. Pantalla Vista previa del reporte (RF-08), fiel a Figma:
-///    hoja blanca elevada con cabecera VetLink, métricas clave, pie Página 1 de 1
+///    hoja blanca elevada con cabecera VetLink, métricas clave, pie de vista previa
 ///    y botones inferiores Compartir / Descargar PDF.
 class VistaPreviaReporteScreen extends StatefulWidget {
   const VistaPreviaReporteScreen({
@@ -709,8 +692,8 @@ class _VistaPreviaReporteScreenState extends State<VistaPreviaReporteScreen> {
     setState(() => _descargando = true);
     try {
       final descargador = widget.alDescargar ?? _guardarPdfPredeterminado;
-      await descargador(widget.reporte.nombreArchivo, widget.reporte.pdf);
-      if (mounted) _mostrarToastPdfDescargado(context, widget.reporte);
+      final destino = await descargador(widget.reporte.nombreArchivo, widget.reporte.pdf);
+      if (destino != null && mounted) _mostrarToastPdfDescargado(context, widget.reporte);
     } on Exception {
       if (mounted) avisar(context, 'No se pudo descargar el PDF. Intentá nuevamente');
     } finally {
@@ -815,7 +798,7 @@ class _VistaPreviaReporteScreenState extends State<VistaPreviaReporteScreen> {
           const Divider(height: 24, color: colorBorde),
           Row(
             children: [
-              Expanded(child: Text('Página 1 de 1', style: tema.bodySmall)),
+              Expanded(child: Text('Vista previa del documento', style: tema.bodySmall)),
               InkWell(
                 borderRadius: BorderRadius.circular(8),
                 onTap: _abrirVisorPdf,

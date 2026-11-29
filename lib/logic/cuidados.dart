@@ -40,6 +40,7 @@ class Indicacion {
   final int? total;
 
   bool get esTratamiento => tipo == 'Tratamiento';
+  bool get tieneDosis => dosis != null && dosis!.isFinite && dosis! > 0 && (unidad?.trim().isNotEmpty ?? false);
   bool get completa => total != null && aplicadas >= total!;
   String get contador => 'Número de aplicaciones: $aplicadas/${total ?? '—'}';
 }
@@ -255,7 +256,11 @@ class Cuidados {
     final prevenciones = resultados[1] as List<dynamic>;
     // Aplicaciones vigentes por indicación, para el contador.
     final aplicadas = <String, int>{};
-    for (final a in resultados[2] as List<dynamic>) {
+    final remotas = resultados[2] as List<dynamic>;
+    final idsRemotos = remotas.whereType<Map<String, dynamic>>().map((a) => a['id']).toSet();
+    final locales = await Sincronizacion.instance.registros();
+    for (final a in [...remotas, for (final p in locales)
+      if (p.porEnviar && p.ruta == '/api/aplicaciones' && !idsRemotos.contains(p.id)) p.cuerpo]) {
       if (a is Map<String, dynamic> && a['anulado'] != true) {
         final id = (a['tratamientoId'] ?? a['prevencionId']) as String?;
         if (id != null) aplicadas[id] = (aplicadas[id] ?? 0) + 1;
@@ -281,7 +286,8 @@ class Cuidados {
             inicio: DateTime.tryParse('${valor['inicio']}'),
             retiro: (valor['retiro'] ?? valor['periodoRetiro']) as String?,
             aplicadas: aplicadas[valor['id']] ?? 0,
-            total: totalDosis(valor['frecuencia'] as String?, valor['duracion'] as String?),
+            total: totalDosis(valor['frecuencia'] as String?, valor['duracion'] as String?,
+                inicio: DateTime.tryParse('${valor['inicio']}')),
           ),
       for (final valor in prevenciones)
         if (valor is Map<String, dynamic> &&
@@ -298,7 +304,7 @@ class Cuidados {
             aplicadas: aplicadas[valor['id']] ?? 0,
             total: 1,
           ),
-    ];
+    ].where((indicacion) => !indicacion.completa).toList();
   }
 
   Future<List<AplicacionCuidado>> aplicacionesDe(Animal animal) async {
@@ -333,7 +339,7 @@ class Cuidados {
       throw const ErrorCuidados('Ingresá la unidad de la dosis.');
     }
     // F2/F3: la dosis es la indicada y no se supera el total.
-    if (indicacion.dosis != null && (dosis != indicacion.dosis || unidad.trim() != (indicacion.unidad ?? '').trim())) {
+    if (!indicacion.tieneDosis || dosis != indicacion.dosis || unidad.trim() != indicacion.unidad!.trim()) {
       throw const ErrorCuidados('La dosis debe ser la indicada por el veterinario.');
     }
     if (indicacion.completa) {

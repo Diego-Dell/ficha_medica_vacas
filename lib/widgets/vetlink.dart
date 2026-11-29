@@ -274,7 +274,15 @@ class MarcoPantalla extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: Cabecera(titulo: titulo, detalle: detalle, alVolver: alVolver),
+                    child: Row(children: [
+                      Expanded(child: Cabecera(titulo: titulo, detalle: detalle, alVolver: alVolver)),
+                      if (menuLateral != null)
+                        Builder(builder: (context) => IconButton(
+                          tooltip: 'Cambiar de granja',
+                          icon: const Icon(Icons.menu),
+                          onPressed: () => Scaffold.of(context).openEndDrawer(),
+                        )),
+                    ]),
                   ),
                   Expanded(
                     child: SingleChildScrollView(

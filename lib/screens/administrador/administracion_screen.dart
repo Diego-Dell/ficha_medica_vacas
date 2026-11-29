@@ -5,6 +5,8 @@ import '../../logic/sesion.dart';
 import '../../models/granja.dart';
 import '../../widgets/panel_rol.dart';
 import '../../widgets/pantalla.dart';
+import '../../widgets/menu_granjas_administrador.dart';
+import 'solicitudes_granja_screen.dart';
 import '../../widgets/vetlink.dart';
 import 'confirmar_granja_screen.dart';
 import 'cuenta_administrativa_screen.dart';
@@ -62,6 +64,18 @@ class _AdministracionScreenState extends State<AdministracionScreen> {
       confirmada: fila['confirmada'] as bool,
       motivoRechazo: fila['motivoRechazo'] as String?,
     );
+    await _seleccionar(granja);
+  }
+
+  Future<void> _seleccionar(Granja? granja) async {
+    if (granja == null) {
+      setState(() => _pestana = 0);
+      return;
+    }
+    if (granja.rechazada) {
+      avisar(context, 'Esta solicitud fue rechazada');
+      return;
+    }
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -94,6 +108,7 @@ class _AdministracionScreenState extends State<AdministracionScreen> {
     ][_pestana],
     granja: 'Administrador del sistema',
     volver: false,
+    menuLateral: MenuGranjasAdministrador(alSeleccionar: _seleccionar),
     barraInferior: NavigationBar(
       backgroundColor: colorSuperficie,
       indicatorColor: colorVerdeSuave,
@@ -184,6 +199,19 @@ class _AdministracionScreenState extends State<AdministracionScreen> {
                       ),
                     ],
                   ),
+                ),
+                OpcionPanel(
+                  titulo: 'Cuentas y accesos', icono: 'miembros',
+                  detalle: 'Administrar cuentas y permisos',
+                  alPresionar: () => setState(() => _pestana = 2),
+                ),
+                OpcionPanel(
+                  titulo: 'Confirmar granjas', icono: 'granja',
+                  detalle: 'Revisar las solicitudes pendientes',
+                  alPresionar: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => const SolicitudesGranjaScreen()));
+                    if (mounted) _recargar();
+                  },
                 ),
                 const TituloGrupo('Por confirmar'),
                 if (!granjas.any((g) => g['confirmada'] == false))

@@ -148,13 +148,13 @@ void main() {
           hasLength(1));
       expect(await Tratamientos.instance.completarControl(
         animal: vaca, prevencion: antes.single,
-        fecha: DateTime(2026, 11, 24),
+        fecha: DateTime(2026, 11, 24), resultado: 'Control sin novedades',
       ), isNull);
       final despues = await Tratamientos.instance.prevencionesDeAnimales([vaca]);
       expect(avisosDeGranja([vaca], despues, hoy: DateTime(2026, 11, 25)),
           isEmpty);
       expect(pedidos[1].url.path,
-          '/api/prevenciones/control1/completar-control');
+          '/api/prevenciones/control1/completar-con-resultado');
       expect(jsonDecode(pedidos[1].body)['version'], 1);
     } finally {
       Tratamientos.instance.usarApi('', http.Client());

@@ -11,6 +11,7 @@ class Prevencion {
       autorId = _valor(fila, 'programado_por', 'cuentaVeterinarioId') as String,
       tipo = fila['tipo'] as String,
       nombre = fila['nombre'] as String,
+      resultado = fila['resultado'] as String?,
       fecha = DateTime.parse(
         _valor(fila, 'fecha_programada', 'fechaProgramada') as String,
       ),
@@ -26,6 +27,7 @@ class Prevencion {
       fila.containsKey(base) ? fila[base] : fila[api];
 
   final String id, animalId, autorId, tipo, nombre, estado;
+  final String? resultado;
   final DateTime fecha;
   final DateTime? realizada;
   final int version;

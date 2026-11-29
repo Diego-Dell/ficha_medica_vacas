@@ -16,7 +16,14 @@ void main() {
     expect(totalDosis('única', null), 1);
     expect(totalDosis('según evolución', '5 días'), isNull);
     expect(unidadValida('ML'), 'ml');
-    expect(unidadValida('litros'), isNull);
+    expect(unidadValida('L'), 'L');
+    expect(totalDosis('2 días', '5 días'), 3);
+    expect(totalDosis('1 mes', '29 días', inicio: DateTime(2026, 1, 31)), 2);
+    expect(totalDosis('2 meses', '59 días', inicio: DateTime(2026, 1, 31)), 1);
+    expect(formatoCada('2 meses'), isTrue);
+    expect(formatoDuracion('2 meses'), isTrue);
+    expect(totalDosis('1 día', '1 mes', inicio: DateTime(2026, 1, 31)), 28);
+    expect(totalDosis('1 mes', '2 meses', inicio: DateTime(2026, 1, 31)), 2);
   });
 
   test('El contador muestra aplicaciones registradas sobre el total', () {
