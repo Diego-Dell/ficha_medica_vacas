@@ -70,6 +70,19 @@ enum PeriodoReporte {
     };
   }
 
+  /// Fecha dentro del período anterior (semana, mes o año previos), para comparar.
+  DateTime referenciaAnterior(DateTime base) => switch (this) {
+    PeriodoReporte.semana => base.subtract(const Duration(days: 7)),
+    PeriodoReporte.mes => DateTime(base.year, base.month - 1, 1),
+    PeriodoReporte.anio => DateTime(base.year - 1, base.month, 1),
+  };
+
+  String get anteriorTexto => switch (this) {
+    PeriodoReporte.semana => 'la semana anterior',
+    PeriodoReporte.mes => 'el mes anterior',
+    PeriodoReporte.anio => 'el año anterior',
+  };
+
   /// Subtítulo corto del periodo (por ejemplo "noviembre 2026").
   String subtitulo({DateTime? referencia}) {
     final base = referencia ?? DateTime.now();
@@ -181,7 +194,12 @@ class ReporteGranjaDatos {
       .where((a) => a.fechaBaja != null && _enPeriodo(a.fechaBaja!.toLocal()))
       .length;
 
-  ReporteGranjaDatos conPeriodo(PeriodoReporte nuevoPeriodo) => ReporteGranjaDatos(
+  /// Los mismos datos medidos en el período anterior (semana, mes o año previos).
+  ReporteGranjaDatos get anterior => _con(periodo, periodo.referenciaAnterior(generadoEn));
+
+  ReporteGranjaDatos conPeriodo(PeriodoReporte nuevoPeriodo) => _con(nuevoPeriodo, generadoEn);
+
+  ReporteGranjaDatos _con(PeriodoReporte nuevoPeriodo, DateTime referencia) => ReporteGranjaDatos(
     granja: granja,
     animales: animales,
     activos: activos,
@@ -192,7 +210,7 @@ class ReporteGranjaDatos {
     tratamientos: tratamientos,
     prevenciones: prevenciones,
     avisos: avisos,
-    generadoEn: generadoEn,
+    generadoEn: referencia,
     periodo: nuevoPeriodo,
     advertencias: advertencias,
   );

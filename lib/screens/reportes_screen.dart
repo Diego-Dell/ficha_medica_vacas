@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import '../logic/granjas.dart';
+import '../logic/reporte_excel.dart';
 import '../logic/reportes.dart';
 import '../models/animal.dart';
 import '../widgets/vetlink.dart';
@@ -230,6 +231,20 @@ class _ReportesScreenState extends State<ReportesScreen> {
         if (destino != null && mounted) _mostrarToastPdfDescargado(context, reporte);
       }, 'No se pudo descargar el reporte PDF. Intentá nuevamente.');
 
+  // Resumen en Excel con el período anterior para comparar.
+  Future<void> _descargarExcel() => _ejecutarReporte(() async {
+        final datos = _datos ?? (await Reportes.instance.cargarVistaGranja(periodo: _periodo));
+        final bytes = excelGranja(datos.conPeriodo(_periodo));
+        final nombre = 'resumen_${datos.granja.nombre}_${_periodo.name}.xlsx'.replaceAll(RegExp(r'[^\w.\-]+'), '_');
+        final destino = await FilePicker.saveFile(
+          dialogTitle: 'Guardar reporte Excel',
+          fileName: nombre,
+          bytes: bytes,
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+        if (destino != null && mounted) avisar(context, 'Excel guardado');
+      }, 'No se pudo generar el Excel. Intentá nuevamente.');
+
   Future<void> _abrirResumenPreview() => _ejecutarReporte(() async {
         final reporte = await Reportes.instance.generarResumenGranja(
           periodo: _periodo,
@@ -323,6 +338,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
     required String icono,
     required String valor,
     required String etiqueta,
+    String? comparacion,
     bool alertaRoja = false,
   }) =>
       Tarjeta(
@@ -354,9 +370,21 @@ class _ReportesScreenState extends State<ReportesScreen> {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            if (comparacion != null) ...[
+              const SizedBox(height: 4),
+              Text(comparacion, maxLines: 2, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colorTextoSuave)),
+            ],
           ],
         ),
       );
+
+  // Diferencia con el período anterior: "+3 que el mes anterior".
+  String? _comparar(int? actual, int? previo) {
+    if (actual == null || previo == null) return null;
+    final diferencia = actual - previo;
+    if (diferencia == 0) return 'Igual que ${_periodo.anteriorTexto}';
+    return '${diferencia > 0 ? '+' : ''}$diferencia que ${_periodo.anteriorTexto}';
+  }
 
   Widget _tarjetaPdf({
     required String icono,
@@ -479,6 +507,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
                 icono: 'clinica',
                 valor: _cargando && datos == null ? '–' : '${datos?.atencionesPeriodo ?? 0}',
                 etiqueta: 'Atenciones',
+                comparacion: _comparar(datos?.atencionesPeriodo, datos?.anterior.atencionesPeriodo),
               ),
             ),
           ],
@@ -491,6 +520,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
                 icono: 'vacuna',
                 valor: _cargando && datos == null ? '–' : '${datos?.vacunasAplicadasPeriodo ?? 0}',
                 etiqueta: 'Vacunas aplicadas',
+                comparacion: _comparar(datos?.vacunasAplicadasPeriodo, datos?.anterior.vacunasAplicadasPeriodo),
               ),
             ),
             const SizedBox(width: 12),
@@ -499,6 +529,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
                 icono: 'alerta',
                 valor: _cargando && datos == null ? '–' : '$bajas',
                 etiqueta: _periodo.etiquetaBajas,
+                comparacion: _comparar(datos?.bajasPeriodo, datos?.anterior.bajasPeriodo),
                 alertaRoja: bajas > 0,
               ),
             ),
@@ -529,6 +560,13 @@ class _ReportesScreenState extends State<ReportesScreen> {
             onPressed: _ocupado ? null : _descargarResumenDirecto,
             child: Text(_ocupado ? 'Preparando PDF...' : 'Descargar reporte'),
           ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: _estiloBotonBlanco(),
+          onPressed: _ocupado ? null : _descargarExcel,
+          icon: const Icono('descargar', tam: 18),
+          label: const Text('Descargar Excel'),
         ),
         const SizedBox(height: 22),
         Text('Reportes en PDF', style: Theme.of(context).textTheme.titleMedium),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../logic/cuidados.dart';
 import '../../logic/fichas.dart';
 import '../../models/animal.dart';
+import '../../widgets/avance_dosis.dart';
 import '../../widgets/panel_rol.dart';
 import '../../widgets/vetlink.dart';
 import 'registro_cuidados_screen.dart';
@@ -78,12 +79,12 @@ class _CuidadosHoyScreenState extends State<CuidadosHoyScreen> {
           }
           return Column(
             children: [
+              // Cada indicación muestra cuántas aplicaciones lleva y cuántas faltan.
               for (final indicacion in datos.indicaciones.take(5))
-                OpcionPanel(
-                  titulo: indicacion.nombre,
+                TarjetaAvance(
+                  indicacion: indicacion,
                   detalle:
                       '${datos.animales.firstWhere((a) => a.id == indicacion.animalId).titulo} · ${indicacion.tipo}',
-                  icono: indicacion.esTratamiento ? 'medicamento' : 'vacuna',
                   alPresionar: () => _abrir(
                     AplicacionScreen(
                       indicacionId: indicacion.id,
