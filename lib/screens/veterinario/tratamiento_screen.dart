@@ -234,7 +234,7 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
     }
     await mostrarRegistroGuardado(
       context,
-      estado: widget.anterior == null ? Sincronizacion.instance.ultimoEstado : null,
+      estado: Sincronizacion.instance.ultimoEstado,
     );
     if (mounted) Navigator.pop(context, true);
   }

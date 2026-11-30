@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../logic/avisos.dart';
 import '../../logic/consulta_ganado.dart';
-import '../../logic/fichas.dart';
 import '../../logic/granjas.dart';
-import '../../logic/tratamientos.dart';
 import '../../models/miembro.dart';
+import '../../widgets/panel_rol.dart' show TituloGrupo;
 import '../../widgets/vetlink.dart';
 import '../trabajador/registro_cuidados_screen.dart';
 import '../veterinario/prevencion_screen.dart';
 import 'ficha_animal_screen.dart';
 
-/// Vacunas y controles pendientes de la granja seleccionada.
+/// Vacunas y controles pendientes, tratamientos por terminar y retiro de leche de la granja seleccionada.
 class AvisosScreen extends StatefulWidget {
   const AvisosScreen({super.key, this.enPestana = false});
 
@@ -21,14 +21,11 @@ class AvisosScreen extends StatefulWidget {
 }
 
 class _AvisosScreenState extends State<AvisosScreen> {
-  late Future<List<AvisoGanado>> _avisos = _cargar();
+  late Future<AvisosGranja> _avisos = _cargar();
   bool? _soloVencidos;
 
-  Future<List<AvisoGanado>> _cargar() async {
-    final animales = await Fichas.instance.activos();
-    final prevenciones = await Tratamientos.instance.prevencionesDeAnimales(animales);
-    return avisosDeGranja(animales, prevenciones);
-  }
+  // 1. También reprograma los recordatorios del celular.
+  Future<AvisosGranja> _cargar() => Avisos.instance.cargar();
 
   void _recargar() {
     setState(() {
@@ -58,6 +55,40 @@ class _AvisosScreenState extends State<AvisosScreen> {
         ),
       );
 
+  Widget _tarjetaTratamiento(AvisoTratamiento aviso) {
+    final retiro = aviso.tipo == TipoAvisoTratamiento.retiro;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Tarjeta(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              BurbujaIcono(retiro ? 'alerta' : 'medicamento'),
+              const SizedBox(width: 12),
+              Expanded(child: Text(aviso.animal.titulo, style: Theme.of(context).textTheme.titleMedium)),
+            ]),
+            const SizedBox(height: 8),
+            Text(aviso.tratamiento.medicamento),
+            Text(retiro
+                ? 'No vender leche hasta el ${fechaCorta(aviso.fecha)} (retiro ${aviso.tratamiento.retiro})'
+                : 'Último día del tratamiento: ${fechaCorta(aviso.fecha)}'),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ChipEstado(retiro ? 'Retiro de leche' : 'Termina pronto',
+                  tipo: retiro ? TipoChip.error : TipoChip.advertencia),
+            ),
+            TextButton(
+              onPressed: () => _abrir(FichaAnimalScreen(animal: aviso.animal)),
+              child: const Text('Ver ficha'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final puedeCompletarControl = Granjas.instance.sesionAdministradora ||
@@ -71,7 +102,7 @@ class _AvisosScreenState extends State<AvisosScreen> {
         alVolver: widget.enPestana ? null : () => Navigator.pop(context),
       ),
       titulo: 'Avisos',
-      subtitulo: 'Vacunas y controles pendientes de esta granja.',
+      subtitulo: 'Vacunas, controles y tratamientos de esta granja.',
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -86,7 +117,7 @@ class _AvisosScreenState extends State<AvisosScreen> {
           icon: const Icon(Icons.refresh),
           label: const Text('Actualizar avisos'),
         ),
-        FutureBuilder<List<AvisoGanado>>(
+        FutureBuilder<AvisosGranja>(
           future: _avisos,
           builder: (context, estado) {
             if (estado.connectionState != ConnectionState.done) {
@@ -101,7 +132,8 @@ class _AvisosScreenState extends State<AvisosScreen> {
                 ],
               );
             }
-            final avisos = estado.data!;
+            final avisos = estado.data!.prevenciones;
+            final tratamientos = estado.data!.tratamientos;
             final vencidos = avisos.where((a) => a.vencido).length;
             final visibles = avisos.where((a) =>
                 _soloVencidos == null || a.vencido == _soloVencidos).toList();
@@ -111,6 +143,12 @@ class _AvisosScreenState extends State<AvisosScreen> {
                 Text('${visibles.length} coincidencias · $vencidos vencidos de ${avisos.length} avisos',
                     style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 12),
+                // 2. Tratamientos que terminan pronto y leche que todavía no se puede vender.
+                if (_soloVencidos == null && tratamientos.isNotEmpty) ...[
+                  const TituloGrupo('Tratamientos'),
+                  for (final t in tratamientos) _tarjetaTratamiento(t),
+                  const TituloGrupo('Vacunas y controles'),
+                ],
                 if (visibles.isEmpty)
                   const Text('No hay avisos para este filtro.'),
                 for (final aviso in visibles)

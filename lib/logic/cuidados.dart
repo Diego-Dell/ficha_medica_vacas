@@ -219,6 +219,27 @@ class Cuidados {
     }
   }
 
+  // 3.1. RF-07: la corrección queda en el celular y se envía con la versión vista.
+  Future<EstadoRegistro> _corregirLocal(String tipo, String ruta, String recursoId, String animalId, Map<String, dynamic> cuerpo) async {
+    try {
+      return await Sincronizacion.instance.guardar(
+        tipo: tipo,
+        ruta: '/api/$ruta',
+        metodo: 'PUT',
+        recursoId: recursoId,
+        cuerpo: cuerpo,
+        granjaId: Granjas.instance.seleccionada?.id ?? '',
+        animalId: animalId,
+        descripcion: tipo,
+        enviar: (datos) => _pedir('PUT', ruta, cuerpo: datos, crudo: true),
+      );
+    } on ErrorCuidados {
+      rethrow;
+    } on Exception {
+      throw const ErrorCuidados('No se pudo conectar con la API. Revisá internet e intentá de nuevo.');
+    }
+  }
+
   // 3. RF-07: guarda en el celular y envía; sin conexión queda pendiente.
   Future<EstadoRegistro> _registrar(String tipo, String ruta, Animal animal, Map<String, dynamic> cuerpo) async {
     try {
@@ -259,8 +280,11 @@ class Cuidados {
       _leer('aplicaciones'),
     ]);
     // RF-07: las indicaciones creadas en este celular sin conexión también se pueden aplicar.
-    final tratamientos = Sincronizacion.mezclar(resultados[0] as List<dynamic>,
-        await Sincronizacion.instance.sinEnviar({'Tratamiento'}));
+    final tratamientos = Sincronizacion.corregir(
+      Sincronizacion.mezclar(resultados[0] as List<dynamic>, await Sincronizacion.instance.sinEnviar({'Tratamiento'})),
+      await Sincronizacion.instance.correccionesSinEnviar({'Finalización de tratamiento', 'Reemplazo de tratamiento'}),
+      combinar: (o, c) => {...o, 'fechaFin': c['fechaFin'] ?? c['fechaFinAnterior']},
+    );
     final prevenciones = Sincronizacion.mezclar(resultados[1] as List<dynamic>, [
       for (final p in await Sincronizacion.instance.sinEnviar({'Prevención'})) {'estado': 'Pendiente', ...p},
     ]);
@@ -318,8 +342,11 @@ class Cuidados {
   }
 
   Future<List<AplicacionCuidado>> aplicacionesDe(Animal animal) async {
-    final datos = Sincronizacion.mezclar(await _leer('aplicaciones?fichaBovinaId=${animal.id}') as List<dynamic>,
-        await Sincronizacion.instance.sinEnviar({'Aplicación'}, animalId: animal.id));
+    final datos = Sincronizacion.corregir(
+      Sincronizacion.mezclar(await _leer('aplicaciones?fichaBovinaId=${animal.id}') as List<dynamic>,
+          await Sincronizacion.instance.sinEnviar({'Aplicación'}, animalId: animal.id)),
+      await Sincronizacion.instance.correccionesSinEnviar({'Corrección de aplicación'}),
+    );
     return [
       for (final d in datos)
         if (d is Map<String, dynamic> &&
@@ -410,8 +437,11 @@ class Cuidados {
   }
 
   Future<List<ObservacionCuidado>> observacionesDe(Animal animal) async {
-    final datos = Sincronizacion.mezclar(await _leer('observacionescuidados?fichaBovinaId=${animal.id}') as List<dynamic>,
-        await Sincronizacion.instance.sinEnviar({'Observación'}, animalId: animal.id));
+    final datos = Sincronizacion.corregir(
+      Sincronizacion.mezclar(await _leer('observacionescuidados?fichaBovinaId=${animal.id}') as List<dynamic>,
+          await Sincronizacion.instance.sinEnviar({'Observación'}, animalId: animal.id)),
+      await Sincronizacion.instance.correccionesSinEnviar({'Corrección de observación'}),
+    );
     return [
       for (final d in datos)
         if (d is Map<String, dynamic> && d['fichaBovinaId'] == animal.id && d['anulado'] != true)
@@ -420,7 +450,7 @@ class Cuidados {
   }
 
   // Una corrección conserva el dato anterior y el motivo en la base.
-  Future<void> corregirAplicacion({
+  Future<EstadoRegistro> corregirAplicacion({
     required AplicacionCuidado aplicacion,
     required double dosis,
     required String unidad,
@@ -436,10 +466,7 @@ class Cuidados {
     if (motivo.trim().length < 3) {
       throw const ErrorCuidados('Indicá el motivo de la corrección.');
     }
-    await _pedir(
-      'PUT',
-      'aplicaciones/${aplicacion.id}',
-      cuerpo: {
+    return _corregirLocal('Corrección de aplicación', 'aplicaciones/${aplicacion.id}', aplicacion.id, aplicacion.animalId, {
         'fechaHoraReal': aplicacion.fecha.toUtc().toIso8601String(),
         'dosis': dosis,
         'unidad': unidad.trim(),
@@ -450,7 +477,7 @@ class Cuidados {
     );
   }
 
-  Future<void> corregirObservacion({
+  Future<EstadoRegistro> corregirObservacion({
     required ObservacionCuidado observacion,
     required String observado,
     required String cuidado,
@@ -462,10 +489,7 @@ class Cuidados {
     if (motivo.trim().length < 3) {
       throw const ErrorCuidados('Indicá el motivo de la corrección.');
     }
-    await _pedir(
-      'PUT',
-      'observacionescuidados/${observacion.id}',
-      cuerpo: {
+    return _corregirLocal('Corrección de observación', 'observacionescuidados/${observacion.id}', observacion.id, observacion.animalId, {
         'fechaHora': observacion.fecha.toUtc().toIso8601String(),
         'observado': observado.trim(),
         'cuidadoRealizado': cuidado.trim(),

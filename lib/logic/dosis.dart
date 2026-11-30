@@ -88,3 +88,20 @@ double? _horas(String? texto, double porDefecto) {
 
 String numeroCorto(double valor) =>
     valor == valor.roundToDouble() ? valor.toStringAsFixed(0) : valor.toString().replaceAll('.', ',');
+
+// 4. Último día de una indicación: inicio más la duración en días o meses.
+DateTime? ultimoDia(DateTime inicio, String? duracion) {
+  final n = numeroDe(duracion);
+  if (n == null || n < 1) return null;
+  final dia = DateTime(inicio.year, inicio.month, inicio.day);
+  if (UnidadIntervalo.de(duracion!) != UnidadIntervalo.meses) return dia.add(Duration(days: n - 1));
+  final fin = _sumarMeses(DateTime.utc(dia.year, dia.month, dia.day), n);
+  return DateTime(fin.year, fin.month, fin.day).subtract(const Duration(days: 1));
+}
+
+// 5. Días de retiro de leche a partir de un texto como "4 días" o "72 h".
+int? diasDeRetiro(String? retiro) {
+  final horas = _horas(retiro, 24);
+  if (horas == null || horas <= 0) return null;
+  return (horas / 24).ceil();
+}

@@ -6,12 +6,15 @@ plugins {
 
 android {
     namespace = "bo.cao.ficha_medica_vacas"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 compila con el SDK 37; minSdk y targetSdk no cambian.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Necesario para los recordatorios programados (flutter_local_notifications).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -46,4 +49,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

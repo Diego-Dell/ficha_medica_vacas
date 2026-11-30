@@ -1,4 +1,6 @@
 import '../models/animal.dart';
+import '../models/tratamiento.dart';
+import 'dosis.dart';
 import '../models/prevencion.dart';
 import '../models/registro_clinico.dart';
 
@@ -91,5 +93,51 @@ List<AvisoGanado> avisosDeGranja(
     if (a.vencido != b.vencido) return a.vencido ? -1 : 1;
     return a.prevencion.fecha.compareTo(b.prevencion.fecha);
   });
+  return avisos;
+}
+
+/// Avisos de tratamientos: los que terminan pronto y la leche que todavía no se puede vender.
+enum TipoAvisoTratamiento { termina, retiro }
+
+class AvisoTratamiento {
+  const AvisoTratamiento({required this.animal, required this.tratamiento, required this.tipo, required this.fecha});
+
+  final Animal animal;
+  final Tratamiento tratamiento;
+  final TipoAvisoTratamiento tipo;
+  // Último día del tratamiento o último día del retiro de leche.
+  final DateTime fecha;
+}
+
+List<AvisoTratamiento> avisosDeTratamientos(
+  List<Animal> animales,
+  List<Tratamiento> tratamientos, {
+  DateTime? hoy,
+  int diasAntes = 2,
+}) {
+  final activos = {for (final a in animales) if (!a.deBaja) a.id: a};
+  final ahora = hoy ?? DateTime.now();
+  final dia = DateTime(ahora.year, ahora.month, ahora.day);
+  final avisos = <AvisoTratamiento>[];
+  for (final t in tratamientos) {
+    final animal = activos[t.animalId];
+    if (animal == null || t.anulado) continue;
+    // 1. El cierre registrado manda; si no hay, se calcula con la duración indicada.
+    final fin = t.fechaFin ?? ultimoDia(t.inicio, t.duracion);
+    if (fin == null) continue;
+    final ultimo = DateTime(fin.year, fin.month, fin.day);
+    if (t.vigente && !ultimo.isBefore(dia) && !ultimo.isAfter(dia.add(Duration(days: diasAntes)))) {
+      avisos.add(AvisoTratamiento(animal: animal, tratamiento: t, tipo: TipoAvisoTratamiento.termina, fecha: ultimo));
+    }
+    // 2. El retiro corre desde el inicio hasta los días indicados después del último día.
+    final retiro = diasDeRetiro(t.retiro);
+    if (retiro == null) continue;
+    final hasta = ultimo.add(Duration(days: retiro));
+    final inicio = DateTime(t.inicio.year, t.inicio.month, t.inicio.day);
+    if (!dia.isBefore(inicio) && !dia.isAfter(hasta)) {
+      avisos.add(AvisoTratamiento(animal: animal, tratamiento: t, tipo: TipoAvisoTratamiento.retiro, fecha: hasta));
+    }
+  }
+  avisos.sort((a, b) => a.fecha.compareTo(b.fecha));
   return avisos;
 }

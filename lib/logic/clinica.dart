@@ -57,9 +57,12 @@ class Clinica {
     try {
       final ruta = reproductivos ? '/eventosreproductivos' : '/fichasbovinas/${Uri.encodeComponent(animalId)}/atenciones';
       // RF-07: también se muestran los registros guardados en el celular que aún no se enviaron.
-      final datos = Sincronizacion.mezclar(
-        await Sincronizacion.instance.leer('clinica$ruta', () => _pedir('GET', ruta)) as List<dynamic>,
-        await Sincronizacion.instance.sinEnviar({reproductivos ? 'Reproducción' : 'Clínica'}, animalId: animalId),
+      final datos = Sincronizacion.corregir(
+        Sincronizacion.mezclar(
+          await Sincronizacion.instance.leer('clinica$ruta', () => _pedir('GET', ruta)) as List<dynamic>,
+          await Sincronizacion.instance.sinEnviar({reproductivos ? 'Reproducción' : 'Clínica'}, animalId: animalId),
+        ),
+        await Sincronizacion.instance.correccionesSinEnviar({reproductivos ? 'Corrección reproductiva' : 'Corrección clínica'}),
       );
       final registros = datos.map((d) => RegistroClinico.desdeApi(d as Map<String, dynamic>, reproductivo: reproductivos))
           .where((r) => r.animalId == animalId).toList();
@@ -76,9 +79,12 @@ class Clinica {
   Future<List<RegistroClinico>> valoracionesDeAnimales(List<Animal> animales) async {
     if (animales.isEmpty) return [];
     final ids = animales.map((a) => a.id).toSet();
-    final datos = Sincronizacion.mezclar(
-      await Sincronizacion.instance.leer('clinica/eventosreproductivos', () => _pedir('GET', '/eventosreproductivos')) as List<dynamic>,
-      await Sincronizacion.instance.sinEnviar({'Reproducción'}),
+    final datos = Sincronizacion.corregir(
+      Sincronizacion.mezclar(
+        await Sincronizacion.instance.leer('clinica/eventosreproductivos', () => _pedir('GET', '/eventosreproductivos')) as List<dynamic>,
+        await Sincronizacion.instance.sinEnviar({'Reproducción'}),
+      ),
+      await Sincronizacion.instance.correccionesSinEnviar({'Corrección reproductiva'}),
     );
     return datos
         .map((d) => RegistroClinico.desdeApi(
@@ -107,10 +113,22 @@ class Clinica {
     on Exception { return 'No se confirmó el guardado. Revisá tu conexión y los antecedentes antes de reintentar'; }
   }
 
+  // 5. RF-07: la corrección también se guarda en el celular; al enviarla, la versión evita pisar cambios ajenos.
   Future<String?> corregir(RegistroClinico registro, Map<String, dynamic> datos) async {
+    final ruta = '${registro.reproductivo ? '/eventosreproductivos' : '/atencionesclinicas'}/${registro.id}';
+    final autor = _autorPrueba?.call() ?? _cliente?.auth.currentUser?.id;
     try {
-      await _pedir('PUT', '${registro.reproductivo ? '/eventosreproductivos' : '/atencionesclinicas'}/${registro.id}',
-          {...datos, if (registro.version != null) 'version': registro.version});
+      await Sincronizacion.instance.guardar(
+        tipo: registro.reproductivo ? 'Corrección reproductiva' : 'Corrección clínica',
+        ruta: '/api$ruta',
+        metodo: 'PUT',
+        recursoId: registro.id,
+        cuerpo: {...datos, 'cuentaVeterinarioId': autor, if (registro.version != null) 'version': registro.version},
+        granjaId: Granjas.instance.seleccionada?.id ?? '',
+        animalId: registro.animalId,
+        descripcion: 'Corrección · ${registro.titulo}',
+        enviar: (cuerpo) => _pedir('PUT', ruta, cuerpo),
+      );
       return null;
     } on FalloClinica catch (e) { return e.mensaje; }
     on Exception { return 'No se confirmó la corrección. Actualizá los antecedentes antes de reintentar'; }

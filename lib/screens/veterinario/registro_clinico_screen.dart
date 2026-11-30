@@ -268,7 +268,7 @@ class _RegistroClinicoScreenState extends State<RegistroClinicoScreen> {
     }
     await mostrarRegistroGuardado(
       context,
-      estado: widget.registro == null ? Sincronizacion.instance.ultimoEstado : null,
+      estado: Sincronizacion.instance.ultimoEstado,
     );
     if (mounted) Navigator.pop(context, true);
   }

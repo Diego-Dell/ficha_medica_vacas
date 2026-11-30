@@ -32,6 +32,8 @@ class Pendiente {
     required this.animalId,
     required this.autorId,
     required this.descripcion,
+    this.metodo = 'POST',
+    this.recursoId,
     this.estado = EstadoRegistro.guardadoEnDispositivo,
     this.intentos = 0,
     this.error,
@@ -40,6 +42,9 @@ class Pendiente {
   }) : creadoEn = creadoEn ?? DateTime.now();
 
   final String id, tipo, ruta, granjaId, animalId, autorId, descripcion;
+  // Las correcciones van por PUT (o POST con versión) sobre un registro que ya existe en el servidor.
+  final String metodo;
+  final String? recursoId;
   final Map<String, dynamic> cuerpo;
   EstadoRegistro estado;
   int intentos;
@@ -48,6 +53,7 @@ class Pendiente {
   DateTime? sincronizadoEn;
 
   bool get porEnviar => estado == EstadoRegistro.guardadoEnDispositivo || estado == EstadoRegistro.pendiente;
+  bool get esCorreccion => recursoId != null;
 
   Map<String, Object?> aFila() => {
         'id': id,
@@ -58,6 +64,8 @@ class Pendiente {
         'animal_id': animalId,
         'autor_id': autorId,
         'descripcion': descripcion,
+        'metodo': metodo,
+        'recurso_id': recursoId,
         'estado': estado.name,
         'intentos': intentos,
         'error': error,
@@ -74,6 +82,8 @@ class Pendiente {
         animalId: f['animal_id'] as String,
         autorId: f['autor_id'] as String,
         descripcion: f['descripcion'] as String,
+        metodo: f['metodo'] as String? ?? 'POST',
+        recursoId: f['recurso_id'] as String?,
         estado: EstadoRegistro.values.byName(f['estado'] as String),
         intentos: f['intentos'] as int? ?? 0,
         error: f['error'] as String?,
@@ -98,14 +108,22 @@ class AlmacenSqlite implements AlmacenLocal {
   static Future<AlmacenSqlite> abrir() async {
     final db = await openDatabase(
       p.join(await getDatabasesPath(), 'vetlink_local.db'),
-      version: 1,
+      version: 2,
       onCreate: (db, _) async {
         await db.execute('''create table pendientes (
           id text primary key, tipo text not null, ruta text not null, cuerpo text not null,
           granja_id text not null, animal_id text not null, autor_id text not null, descripcion text not null,
+          metodo text not null default 'POST', recurso_id text,
           estado text not null, intentos integer not null default 0, error text,
           creado_en text not null, sincronizado_en text)''');
         await db.execute('create table copias (clave text primary key, datos text not null, guardado_en text not null)');
+      },
+      // 3.1. Versión 2: las correcciones guardan su método y el registro que corrigen.
+      onUpgrade: (db, anterior, _) async {
+        if (anterior < 2) {
+          await db.execute("alter table pendientes add column metodo text not null default 'POST'");
+          await db.execute('alter table pendientes add column recurso_id text');
+        }
       },
     );
     return AlmacenSqlite._(db);
@@ -175,6 +193,15 @@ class Sincronizacion {
 
   bool get activa => _almacen != null;
 
+  // 6.2. Con la app cerrada: abre la base local y envía una vez, sin escuchar la red ni programar reintentos.
+  Future<void> enviarPendientes(SupabaseClient cliente) async {
+    _token = () => cliente.auth.currentSession?.accessToken;
+    _cuenta = () => cliente.auth.currentUser?.id;
+    _apertura ??= _abrir();
+    await _apertura;
+    await sincronizar();
+  }
+
   // 6. Al abrir la app: base local, escucha de la red y reintento cada 30 segundos.
   Future<void> iniciar(SupabaseClient cliente) async {
     _token = () => cliente.auth.currentSession?.accessToken;
@@ -224,8 +251,12 @@ class Sincronizacion {
     required String animalId,
     required String descripcion,
     required Future<void> Function(Map<String, dynamic> cuerpo) enviar,
+    String metodo = 'POST',
+    String? recursoId,
   }) async {
-    final datos = {...cuerpo, 'id': cuerpo['id'] ?? const Uuid().v4()};
+    // 8.1. Un registro nuevo lleva su id en el cuerpo; una corrección usa un id propio y no lo envía.
+    final idPendiente = recursoId == null ? (cuerpo['id'] ?? const Uuid().v4()) as String : const Uuid().v4();
+    final datos = recursoId == null ? {...cuerpo, 'id': idPendiente} : cuerpo;
     await _listo();
     final almacen = _almacen;
     if (almacen == null) {
@@ -233,7 +264,9 @@ class Sincronizacion {
       return ultimoEstado = EstadoRegistro.sincronizado;
     }
     final pendiente = Pendiente(
-      id: datos['id'] as String,
+      id: idPendiente,
+      metodo: metodo,
+      recursoId: recursoId,
       tipo: tipo,
       ruta: ruta,
       cuerpo: datos,
@@ -274,7 +307,7 @@ class Sincronizacion {
         if (!pendiente.porEnviar || pendiente.autorId != cuenta) continue;
         final http.Response respuesta;
         try {
-          final pedido = http.Request('POST', Uri.parse('$base${pendiente.ruta}'))
+          final pedido = http.Request(pendiente.metodo, Uri.parse('$base${pendiente.ruta}'))
             ..headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'})
             ..body = jsonEncode(pendiente.cuerpo);
           respuesta = await http.Response.fromStream(await _http.send(pedido).timeout(const Duration(seconds: 60)));
@@ -295,6 +328,11 @@ class Sincronizacion {
           pendiente
             ..estado = EstadoRegistro.rechazado
             ..error = 'Otra persona actualizó este control antes de sincronizar. Revisalo en Avisos.';
+        } else if (estado == 409 && pendiente.esCorreccion) {
+          // 11.2. En una corrección, 409 significa que el registro cambió en el servidor: no se pisa.
+          pendiente
+            ..estado = EstadoRegistro.rechazado
+            ..error = 'El registro cambió en el servidor antes de enviar la corrección. Revisalo y volvé a corregir.';
         } else if (estado < 300 || estado == 409) {
           // 11. 409: el registro ya estaba en el servidor por un envío anterior.
           pendiente
@@ -345,7 +383,7 @@ class Sincronizacion {
   // 13.2. Registros nuevos que siguen en el celular, con el formato de la API, para mostrarlos en las listas.
   Future<List<Map<String, dynamic>>> sinEnviar(Set<String> tipos, {String? animalId}) async => [
     for (final p in await registros())
-      if (p.porEnviar && tipos.contains(p.tipo) && (animalId == null || p.animalId == animalId))
+      if (p.porEnviar && !p.esCorreccion && tipos.contains(p.tipo) && (animalId == null || p.animalId == animalId))
         {
           'cuentaVeterinarioId': p.autorId,
           'anulado': false,
@@ -354,6 +392,29 @@ class Sincronizacion {
           'sinSincronizar': true,
         },
   ];
+
+  // 13.4. Correcciones que siguen en el celular, por id del registro corregido.
+  Future<Map<String, Pendiente>> correccionesSinEnviar(Set<String> tipos) async => {
+    for (final p in await registros())
+      if (p.porEnviar && p.esCorreccion && tipos.contains(p.tipo)) p.recursoId!: p,
+  };
+
+  // 13.5. Muestra los datos corregidos sobre el registro descargado mientras la corrección espera.
+  static List<dynamic> corregir(List<dynamic> remotos, Map<String, Pendiente> correcciones,
+      {Map<String, dynamic> Function(Map<String, dynamic> original, Map<String, dynamic> cuerpo)? combinar}) {
+    final resultado = <dynamic>[];
+    for (final r in remotos) {
+      final c = r is Map ? correcciones[r['id']] : null;
+      if (c == null) {
+        resultado.add(r);
+        continue;
+      }
+      final original = Map<String, dynamic>.from(r as Map);
+      final cuerpo = {...c.cuerpo}..remove('motivo')..remove('version');
+      resultado.add({...(combinar?.call(original, c.cuerpo) ?? {...original, ...cuerpo}), 'id': r['id'], 'sinSincronizar': true});
+    }
+    return resultado;
+  }
 
   // 13.3. Une lo descargado con lo pendiente sin repetir un mismo id.
   static List<dynamic> mezclar(List<dynamic> remotos, List<Map<String, dynamic>> locales) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../logic/avisos.dart';
 import '../logic/granjas.dart';
 import '../models/miembro.dart';
 import 'dueno_granja/granja_revision_screen.dart';
@@ -26,7 +27,11 @@ abstract final class InicioPorRol {
 
   // 4. Guarda granja y rol y abre el inicio sobre el login.
   static void entrar(BuildContext context, Vinculo vinculo) {
-    if (vinculo.granja.confirmada && !Granjas.instance.sesionAdministradora) Granjas.instance.seleccionar(vinculo);
+    if (vinculo.granja.confirmada && !Granjas.instance.sesionAdministradora) {
+      Granjas.instance.seleccionar(vinculo);
+      // 4.1. Recordatorios de vacunas, controles, fin de tratamientos y retiro de leche.
+      Avisos.instance.actualizarEnSegundoPlano();
+    }
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(settings: const RouteSettings(name: ruta), builder: (_) => crear(vinculo)),

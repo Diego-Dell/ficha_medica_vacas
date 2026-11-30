@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../logic/cuidados.dart';
+import '../logic/sincronizacion.dart';
 import '../models/animal.dart';
 import 'vetlink.dart';
 
@@ -41,7 +42,7 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
     ]);
     if (guardar != true || !mounted) return;
     try {
-      await Cuidados.instance.corregirAplicacion(
+      final estado = await Cuidados.instance.corregirAplicacion(
         aplicacion: a,
         dosis: a.dosis,
         unidad: a.unidad,
@@ -49,7 +50,9 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
         motivo: motivo.text,
       );
       if (!mounted) return;
-      avisar(context, 'Corrección guardada; se conserva el dato anterior');
+      avisar(context, estado == EstadoRegistro.sincronizado
+          ? 'Corrección guardada; se conserva el dato anterior'
+          : 'Corrección guardada en el dispositivo; se enviará al recuperar la conexión');
       _recargar();
     } on ErrorCuidados catch (e) {
       if (mounted) avisar(context, e.mensaje);
@@ -67,14 +70,16 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
     ]);
     if (guardar != true || !mounted) return;
     try {
-      await Cuidados.instance.corregirObservacion(
+      final estado = await Cuidados.instance.corregirObservacion(
         observacion: o,
         observado: observado.text,
         cuidado: cuidado.text,
         motivo: motivo.text,
       );
       if (!mounted) return;
-      avisar(context, 'Corrección guardada; se conserva el dato anterior');
+      avisar(context, estado == EstadoRegistro.sincronizado
+          ? 'Corrección guardada; se conserva el dato anterior'
+          : 'Corrección guardada en el dispositivo; se enviará al recuperar la conexión');
       _recargar();
     } on ErrorCuidados catch (e) {
       if (mounted) avisar(context, e.mensaje);

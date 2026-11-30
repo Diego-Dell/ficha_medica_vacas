@@ -43,9 +43,42 @@ class Tratamientos {
       consulta: {'fichaBovinaId': animalId},
       crudo: true,
     ));
-    // RF-07: suma las indicaciones guardadas en el celular que todavía no se enviaron.
+    return _conPendientes(respuesta as List, animalId: animalId);
+  }
+
+  /// Tratamientos de los animales de la granja en una sola consulta (para Avisos).
+  Future<List<Tratamiento>> deAnimales(List<Animal> animales) async {
+    if (animales.isEmpty) return [];
+    final ids = animales.map((a) => a.id).toSet();
+    final respuesta = await _leer('tratamientos', () => _pedir('GET', '/api/tratamientos', crudo: true));
+    return (await _conPendientes(respuesta as List)).where((t) => ids.contains(t.animalId)).toList();
+  }
+
+  // RF-07: suma las indicaciones guardadas en el celular y muestra los cierres y reemplazos pendientes.
+  Future<List<Tratamiento>> _conPendientes(List filas, {String? animalId}) async {
     final locales = await Sincronizacion.instance.sinEnviar({'Tratamiento'}, animalId: animalId);
-    return Sincronizacion.mezclar(respuesta as List, locales)
+    final remotos = Sincronizacion.mezclar(filas, locales);
+    final cambios = await Sincronizacion.instance.correccionesSinEnviar({'Finalización de tratamiento', 'Reemplazo de tratamiento'});
+    final nuevas = [
+      for (final c in cambios.values)
+        if (c.tipo == 'Reemplazo de tratamiento')
+          if (remotos.whereType<Map>().where((r) => r['id'] == c.recursoId).firstOrNull case final Map anterior)
+            {
+              ...({...c.cuerpo}..remove('version')..remove('fechaFinAnterior')..remove('motivoFinAnterior')),
+              'id': c.id,
+              'fichaBovinaId': anterior['fichaBovinaId'] ?? anterior['ficha_id'],
+              'atencionClinicaId': anterior['atencionClinicaId'] ?? anterior['atencion_id'],
+              'cuentaVeterinarioId': c.autorId,
+              'anteriorId': c.recursoId,
+              'sinSincronizar': true,
+            },
+    ];
+    final corregidos = Sincronizacion.corregir(remotos, cambios, combinar: (o, c) => {
+      ...o,
+      'fechaFin': c['fechaFin'] ?? c['fechaFinAnterior'],
+      'motivoFin': c['motivoFin'] ?? c['motivoFinAnterior'],
+    });
+    return [...corregidos, ...nuevas]
         .cast<Map>()
         .map((fila) => Tratamiento.fromMap(Map<String, dynamic>.from(fila)))
         .toList();
@@ -157,7 +190,8 @@ class Tratamientos {
         await _guardarLocal('Tratamiento', '/api/tratamientos', animal, datos);
       } else {
         // El reemplazo usa la versión vista; si cambió, la API lo rechaza para revisarlo.
-        await _pedir('POST', '/api/tratamientos/${anterior.id}/reemplazar', cuerpo: datos);
+        await _guardarLocal('Reemplazo de tratamiento', '/api/tratamientos/${anterior.id}/reemplazar', animal, datos,
+            recursoId: anterior.id);
       }
       return null;
     } on FalloTratamientos catch (e) {
@@ -165,9 +199,10 @@ class Tratamientos {
     }
   }
 
-  Future<void> _guardarLocal(String tipo, String ruta, Animal animal, Map<String, dynamic> datos) async {
+  Future<void> _guardarLocal(String tipo, String ruta, Animal animal, Map<String, dynamic> datos, {String? recursoId}) async {
     try {
       await Sincronizacion.instance.guardar(
+        recursoId: recursoId,
         tipo: tipo,
         ruta: ruta,
         cuerpo: datos,
@@ -214,15 +249,12 @@ class Tratamientos {
       return 'La indicación ya no está vigente';
     }
     try {
-      await _pedir(
-        'POST',
-        '/api/tratamientos/${tratamiento.id}/finalizar',
-        cuerpo: {
-          'version': tratamiento.version,
-          'fechaFin': fechaApi(fecha),
-          'motivoFin': motivo.trim(),
-        },
-      );
+      // RF-07: el cierre también se guarda en el celular y se envía con la versión vista.
+      await _guardarLocal('Finalización de tratamiento', '/api/tratamientos/${tratamiento.id}/finalizar', animal, {
+        'version': tratamiento.version,
+        'fechaFin': fechaApi(fecha),
+        'motivoFin': motivo.trim(),
+      }, recursoId: tratamiento.id);
       return null;
     } on FalloTratamientos catch (e) {
       return e.mensaje;

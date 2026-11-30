@@ -11,6 +11,8 @@ import 'fichas.dart';
 import 'clinica.dart';
 import 'tratamientos.dart';
 import 'granjas.dart';
+import 'notificaciones.dart';
+import 'segundo_plano.dart';
 import 'sincronizacion.dart';
 import 'documentos.dart';
 
@@ -86,6 +88,9 @@ class Sesion {
     Tratamientos.instance.conectar(Supabase.instance.client);
     // RF-07: abre la base local y sincroniza pendientes al recuperar conexión.
     unawaited(Sincronizacion.instance.iniciar(Supabase.instance.client));
+    // RF-07: también envía los pendientes con la app cerrada.
+    unawaited(programarSincronizacion());
+    unawaited(Notificaciones.instance.iniciar());
 
     // 3.2. Escucha los enlaces con token_hash; el que abrió la app llega antes de escuchar, así que se pide aparte.
     final enlaces = AppLinks();
