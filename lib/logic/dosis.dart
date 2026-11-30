@@ -13,6 +13,8 @@ enum UnidadIntervalo {
   horas, dias, meses;
 
   String get etiqueta => this == dias ? 'días' : name;
+  // Límite razonable por unidad: hasta 30 días en horas, un año en días y dos años en meses.
+  int get maximo => switch (this) { horas => 720, dias => 365, meses => 24 };
 
   static UnidadIntervalo de(String frecuencia) {
     final texto = frecuencia.toLowerCase();
@@ -35,6 +37,7 @@ int? numeroDe(String? texto) {
 }
 
 bool formatoCada(String texto) => RegExp(r'^([1-9]\d{0,2})\s*(?:h|d[ií]as?|mes(?:es)?)$', caseSensitive: false).hasMatch(texto.trim());
+bool dentroDelLimite(String texto) => (numeroDe(texto) ?? 0) <= UnidadIntervalo.de(texto).maximo;
 bool formatoDuracion(String texto) => RegExp(r'^[1-9]\d{0,2}\s*(?:d[ií]as?|mes(?:es)?)$', caseSensitive: false).hasMatch(texto.trim());
 
 // 3. Total de dosis: duración en horas dividida por cada cuántas horas.

@@ -103,7 +103,9 @@ class _HistorialClinicoState extends State<HistorialClinico> {
                             Text('Parto probable: ${_fecha(r.partoProbable!)}'),
                         ],
                         if (r.detalle.isNotEmpty) Text(r.detalle),
-                        if (Granjas.instance.sesionAdministradora && !r.anulado)
+                        if (r.sinSincronizar)
+                          const Align(alignment: Alignment.centerLeft, child: ChipEstado('Guardado en el dispositivo', tipo: TipoChip.advertencia)),
+                        if (Granjas.instance.sesionAdministradora && !r.anulado && !r.sinSincronizar)
                           TextButton(
                             onPressed: () async {
                               await Navigator.push(

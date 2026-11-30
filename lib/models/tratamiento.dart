@@ -22,7 +22,8 @@ class Tratamiento {
       motivoFin = _valor(fila, 'motivo_fin', 'motivoFin') as String?,
       anteriorId = _valor(fila, 'anterior_id', 'anteriorId') as String?,
       anulado = fila['anulado'] == true,
-      version = fila['version'] as int? ?? 1;
+      version = fila['version'] as int? ?? 1,
+      sinSincronizar = fila['sinSincronizar'] == true;
 
   static dynamic _valor(Map<String, dynamic> fila, String base, String api) =>
       fila.containsKey(base) ? fila[base] : fila[api];
@@ -33,7 +34,7 @@ class Tratamiento {
   final DateTime inicio;
   final DateTime? fechaFin;
   final String? motivoFin, retiro, anteriorId;
-  final bool anulado;
+  final bool anulado, sinSincronizar;
   final int version;
 
   bool get vigente => !anulado && fechaFin == null;
@@ -78,6 +79,9 @@ class IndicacionTratamiento {
     if (unidadValida(unidad) == null) return 'Elegí una unidad de la lista';
     if (!formatoCada(frecuencia)) return 'Elegí un intervalo en horas, días o meses';
     if (!formatoDuracion(duracion)) return 'Indicá la duración en días o meses';
+    if (!dentroDelLimite(frecuencia) || !dentroDelLimite(duracion)) {
+      return 'Hasta 720 horas, 365 días o 24 meses';
+    }
     if (unidad.trim().length > 30 ||
         via.trim().length > 60 ||
         frecuencia.trim().length > 100 ||

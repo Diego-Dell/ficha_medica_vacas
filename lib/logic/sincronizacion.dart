@@ -165,6 +165,7 @@ class Sincronizacion {
   String? Function() _cuenta = () => null;
   StreamSubscription<List<ConnectivityResult>>? _red;
   Timer? _reloj;
+  Future<void>? _apertura;
   bool _sincronizando = false;
 
   // 5. Avisa a las pantallas cuando cambia algún pendiente.
@@ -178,17 +179,26 @@ class Sincronizacion {
   Future<void> iniciar(SupabaseClient cliente) async {
     _token = () => cliente.auth.currentSession?.accessToken;
     _cuenta = () => cliente.auth.currentUser?.id;
-    try {
-      _almacen ??= await AlmacenSqlite.abrir();
-    } on Exception {
-      return; // Sin SQLite (por ejemplo, en escritorio) la app sigue funcionando en línea.
-    }
+    _apertura ??= _abrir();
+    await _apertura;
+    if (_almacen == null) return; // Sin SQLite (por ejemplo, en escritorio) la app sigue funcionando en línea.
     _red ??= Connectivity().onConnectivityChanged.listen((estado) {
       if (!estado.contains(ConnectivityResult.none)) sincronizar();
     });
     _reloj ??= Timer.periodic(const Duration(seconds: 30), (_) => sincronizar());
     unawaited(sincronizar());
   }
+
+  Future<void> _abrir() async {
+    try {
+      _almacen ??= await AlmacenSqlite.abrir();
+    } on Exception {
+      _almacen = null;
+    }
+  }
+
+  // 6.1. Las lecturas y guardados del arranque esperan a que la base local esté abierta.
+  Future<void> _listo() async => await _apertura;
 
   @visibleForTesting
   void usar({AlmacenLocal? almacen, http.Client? cliente, String? api, String? Function()? token, String? Function()? cuenta}) {
@@ -202,7 +212,8 @@ class Sincronizacion {
 
   // 7. Fallos que indican falta de conexión (no un rechazo del servidor).
   static bool sinConexion(Object error) =>
-      error is SocketException || error is http.ClientException || error is TimeoutException;
+      error is SocketException || error is http.ClientException || error is TimeoutException ||
+      error is AuthRetryableFetchException;
 
   // 8. Guardar un registro sanitario: queda en el celular y se envía; sin red queda "Guardado en el dispositivo".
   Future<EstadoRegistro> guardar({
@@ -215,6 +226,7 @@ class Sincronizacion {
     required Future<void> Function(Map<String, dynamic> cuerpo) enviar,
   }) async {
     final datos = {...cuerpo, 'id': cuerpo['id'] ?? const Uuid().v4()};
+    await _listo();
     final almacen = _almacen;
     if (almacen == null) {
       await enviar(datos);
@@ -256,12 +268,13 @@ class Sincronizacion {
     final token = _token();
     if (almacen == null || _sincronizando || cuenta == null || token == null || _api.isEmpty) return;
     _sincronizando = true;
+    final base = _api.replaceFirst(RegExp(r'/+$'), '');
     try {
       for (final pendiente in await almacen.todos()) {
         if (!pendiente.porEnviar || pendiente.autorId != cuenta) continue;
         final http.Response respuesta;
         try {
-          final pedido = http.Request('POST', Uri.parse('${_api.replaceFirst(RegExp(r'/+$'), '')}${pendiente.ruta}'))
+          final pedido = http.Request('POST', Uri.parse('$base${pendiente.ruta}'))
             ..headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'})
             ..body = jsonEncode(pendiente.cuerpo);
           respuesta = await http.Response.fromStream(await _http.send(pedido).timeout(const Duration(seconds: 60)));
@@ -276,7 +289,13 @@ class Sincronizacion {
         final estado = respuesta.statusCode;
         if (estado == 401) break; // Sesión vencida: se reintenta al volver a iniciar sesión.
         pendiente.intentos += 1;
-        if (estado < 300 || estado == 409) {
+        // 11.1. Un control ya cambiado da 409: solo cuenta como enviado si el servidor tiene este mismo resultado.
+        if (estado == 409 && pendiente.tipo == 'Control' &&
+            !await _controlRegistrado(base, token, pendiente)) {
+          pendiente
+            ..estado = EstadoRegistro.rechazado
+            ..error = 'Otra persona actualizó este control antes de sincronizar. Revisalo en Avisos.';
+        } else if (estado < 300 || estado == 409) {
           // 11. 409: el registro ya estaba en el servidor por un envío anterior.
           pendiente
             ..estado = EstadoRegistro.sincronizado
@@ -300,6 +319,48 @@ class Sincronizacion {
     }
   }
 
+  Future<bool> _controlRegistrado(String base, String token, Pendiente pendiente) async {
+    final id = RegExp(r'/prevenciones/([^/]+)/').firstMatch(pendiente.ruta)?.group(1);
+    if (id == null) return false;
+    try {
+      final respuesta = await _http.get(Uri.parse('$base/api/prevenciones/$id'),
+          headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 60));
+      if (respuesta.statusCode != 200) return false;
+      final datos = jsonDecode(respuesta.body);
+      return datos is Map &&
+          '${datos['estado']}'.toLowerCase() == 'realizada' &&
+          '${datos['resultado'] ?? ''}'.trim() == '${pendiente.cuerpo['resultado'] ?? ''}'.trim();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // 13.1. Controles completados en el celular que todavía no llegaron al servidor, por id de prevención.
+  Future<Map<String, Map<String, dynamic>>> controlesSinEnviar() async => {
+    for (final p in await registros())
+      if (p.porEnviar && p.tipo == 'Control')
+        if (RegExp(r'/prevenciones/([^/]+)/').firstMatch(p.ruta)?.group(1) case final String id) id: p.cuerpo,
+  };
+
+  // 13.2. Registros nuevos que siguen en el celular, con el formato de la API, para mostrarlos en las listas.
+  Future<List<Map<String, dynamic>>> sinEnviar(Set<String> tipos, {String? animalId}) async => [
+    for (final p in await registros())
+      if (p.porEnviar && tipos.contains(p.tipo) && (animalId == null || p.animalId == animalId))
+        {
+          'cuentaVeterinarioId': p.autorId,
+          'anulado': false,
+          'version': 1,
+          ...p.cuerpo,
+          'sinSincronizar': true,
+        },
+  ];
+
+  // 13.3. Une lo descargado con lo pendiente sin repetir un mismo id.
+  static List<dynamic> mezclar(List<dynamic> remotos, List<Map<String, dynamic>> locales) {
+    final ids = {for (final r in remotos) if (r is Map) r['id']};
+    return [...remotos, ...locales.where((l) => !ids.contains(l['id']))];
+  }
+
   // F7: los sincronizados de más de 30 días se borran para que la base local no crezca sin límite.
   Future<void> _limpiar(AlmacenLocal almacen) async {
     final limite = DateTime.now().subtract(const Duration(days: 30));
@@ -316,6 +377,7 @@ class Sincronizacion {
 
   // 13. Lista para la pantalla Sincronización (solo los registros de la cuenta actual).
   Future<List<Pendiente>> registros() async {
+    await _listo();
     final cuenta = _cuenta();
     final todos = await _almacen?.todos() ?? const <Pendiente>[];
     return todos.where((p) => p.autorId == cuenta).toList().reversed.toList();
@@ -331,6 +393,7 @@ class Sincronizacion {
 
   // 15. Lecturas con copia local: con red guarda lo descargado; sin red devuelve la última copia.
   Future<dynamic> leer(String clave, Future<dynamic> Function() remoto) async {
+    await _listo();
     final almacen = _almacen;
     final llave = '${_cuenta() ?? ''}:$clave';
     try {

@@ -101,7 +101,8 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
         ),
       );
 
-  Widget _fila({required String icono, required String titulo, required List<String> detalles, required VoidCallback alCorregir}) =>
+  Widget _fila({required String icono, required String titulo, required List<String> detalles, required VoidCallback alCorregir,
+          bool sinSincronizar = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Tarjeta(
@@ -118,7 +119,11 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
                   ],
                 ),
               ),
-              TextButton(onPressed: alCorregir, child: const Text('Corregir')),
+              // RF-07: lo que sigue en el celular se corrige después de sincronizar.
+              if (sinSincronizar)
+                const ChipEstado('En el dispositivo', tipo: TipoChip.advertencia)
+              else
+                TextButton(onPressed: alCorregir, child: const Text('Corregir')),
             ],
           ),
         ),
@@ -150,6 +155,7 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
                     titulo: '${a.dosis} ${a.unidad}',
                     detalles: [fechaCorta(a.fecha.toLocal()), if (a.observacion?.isNotEmpty == true) a.observacion!],
                     alCorregir: () => _corregirAplicacion(a),
+                    sinSincronizar: a.sinSincronizar,
                   ),
               ],
               if (observaciones.isNotEmpty) ...[
@@ -162,6 +168,7 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
                     titulo: o.observado,
                     detalles: [fechaCorta(o.fecha.toLocal()), 'Cuidado: ${o.cuidado}'],
                     alCorregir: () => _corregirObservacion(o),
+                    sinSincronizar: o.sinSincronizar,
                   ),
               ],
             ],

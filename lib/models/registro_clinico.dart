@@ -20,7 +20,8 @@ class RegistroClinico {
         prenez = datos['prenez'] as String?,
         proximoControl = datos['proximoControl'] as String?,
         partoProbable = datos['partoProbable'] as String?,
-        version = (datos['version'] as num?)?.toInt();
+        version = (datos['version'] as num?)?.toInt(),
+        sinSincronizar = datos['sinSincronizar'] == true;
 
   final String id, animalId, autorId, tipo, detalle;
   final DateTime fecha;
@@ -28,6 +29,8 @@ class RegistroClinico {
   final String? aptitud, prenez, proximoControl, partoProbable;
   // RF-07: versión vista; la API rechaza la corrección si cambió mientras tanto.
   final int? version;
+  // RF-07: guardado en el celular y todavía no enviado; no se corrige hasta sincronizar.
+  final bool sinSincronizar;
 
   // El formulario guarda signos, diagnóstico e indicaciones en el mismo detalle.
   String? get diagnostico {

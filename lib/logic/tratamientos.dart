@@ -43,7 +43,9 @@ class Tratamientos {
       consulta: {'fichaBovinaId': animalId},
       crudo: true,
     ));
-    return (respuesta as List)
+    // RF-07: suma las indicaciones guardadas en el celular que todavía no se enviaron.
+    final locales = await Sincronizacion.instance.sinEnviar({'Tratamiento'}, animalId: animalId);
+    return Sincronizacion.mezclar(respuesta as List, locales)
         .cast<Map>()
         .map((fila) => Tratamiento.fromMap(Map<String, dynamic>.from(fila)))
         .toList();
@@ -56,10 +58,7 @@ class Tratamientos {
       consulta: {'fichaBovinaId': animalId},
       crudo: true,
     ));
-    return (respuesta as List)
-        .cast<Map>()
-        .map((fila) => Prevencion.fromMap(Map<String, dynamic>.from(fila)))
-        .toList();
+    return _prevenciones(respuesta as List, animalId: animalId);
   }
 
   /// Lee una vez la API y conserva solo las prevenciones de la granja activa.
@@ -67,11 +66,28 @@ class Tratamientos {
     if (animales.isEmpty) return [];
     final ids = animales.map((a) => a.id).toSet();
     final respuesta = await _leer('prevenciones', () => _pedir('GET', '/api/prevenciones', crudo: true));
-    return (respuesta as List)
-        .cast<Map>()
-        .map((fila) => Prevencion.fromMap(Map<String, dynamic>.from(fila)))
-        .where((p) => ids.contains(p.animalId))
-        .toList();
+    return (await _prevenciones(respuesta as List)).where((p) => ids.contains(p.animalId)).toList();
+  }
+
+  // RF-07: un control completado sin conexión se muestra Realizado mientras espera sincronizar.
+  Future<List<Prevencion>> _prevenciones(List filas, {String? animalId}) async {
+    final locales = await Sincronizacion.instance.controlesSinEnviar();
+    final nuevas = [
+      for (final p in await Sincronizacion.instance.sinEnviar({'Prevención'}, animalId: animalId))
+        {'estado': 'Pendiente', ...p},
+    ];
+    return [
+      for (final fila in Sincronizacion.mezclar(filas, nuevas).cast<Map>())
+        Prevencion.fromMap({
+          ...Map<String, dynamic>.from(fila),
+          if (locales[fila['id']] case final Map<String, dynamic> control) ...{
+            'estado': 'realizada',
+            'resultado': control['resultado'],
+            'fechaRealizacion': control['fechaRealizacion'],
+            if (fila.containsKey('fecha_realizacion')) 'fecha_realizacion': control['fechaRealizacion'],
+          },
+        }),
+    ];
   }
 
   // RF-07: con red guarda lo descargado; sin red usa la última copia del celular.
@@ -251,6 +267,34 @@ class Tratamientos {
     }
   }
 
+  // F5: dosis de una prevención anterior; usa la versión vista, por eso requiere conexión.
+  Future<String?> indicarDosis({
+    required Animal animal,
+    required Prevencion prevencion,
+    required double dosis,
+    required String unidad,
+  }) async {
+    final error = _permiso(animal);
+    if (error != null) return error;
+    if (prevencion.animalId != animal.id || !prevencion.faltaDosis) {
+      return 'Elegí una vacuna o desparasitación pendiente sin dosis';
+    }
+    final medida = unidadValida(unidad);
+    if (!dosis.isFinite || dosis <= 0 || dosis > 9999999.999 || medida == null) {
+      return 'Indicá una dosis positiva y una unidad de la lista';
+    }
+    try {
+      await _pedir('POST', '/api/prevenciones/${prevencion.id}/indicar-dosis', cuerpo: {
+        'version': prevencion.version,
+        'dosis': dosis,
+        'unidad': medida,
+      });
+      return null;
+    } on FalloTratamientos catch (e) {
+      return e.mensaje;
+    }
+  }
+
   Future<String?> completarControl({
     required Animal animal,
     required Prevencion prevencion,
@@ -269,15 +313,12 @@ class Tratamientos {
       return 'La realización no puede estar en el futuro';
     }
     try {
-      await _pedir(
-        'POST',
-        '/api/prevenciones/${prevencion.id}/completar-con-resultado',
-        cuerpo: {
-          'version': prevencion.version,
-          'resultado': resultado.trim(),
-          'fechaRealizacion': fecha.toUtc().toIso8601String(),
-        },
-      );
+      // RF-07: el resultado queda en el celular y se envía al volver la conexión.
+      await _guardarLocal('Control', '/api/prevenciones/${prevencion.id}/completar-con-resultado', animal, {
+        'version': prevencion.version,
+        'resultado': resultado.trim(),
+        'fechaRealizacion': fecha.toUtc().toIso8601String(),
+      });
       return null;
     } on FalloTratamientos catch (e) {
       return e.mensaje;

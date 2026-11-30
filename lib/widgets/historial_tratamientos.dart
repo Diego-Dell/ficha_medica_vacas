@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../logic/dosis.dart';
 import '../logic/granjas.dart';
 import '../logic/tratamientos.dart';
 import '../models/animal.dart';
@@ -8,6 +9,7 @@ import '../models/prevencion.dart';
 import '../models/tratamiento.dart';
 import '../screens/veterinario/prevencion_screen.dart';
 import '../screens/veterinario/tratamiento_screen.dart';
+import 'campos_indicacion.dart';
 import 'vetlink.dart';
 
 class HistorialTratamientos extends StatefulWidget {
@@ -47,6 +49,56 @@ class _HistorialTratamientosState extends State<HistorialTratamientos> {
       MaterialPageRoute(builder: (_) => pantalla),
     );
     if (cambio == true && mounted) _recargar();
+  }
+
+  // F5: completa la dosis de una vacuna o desparasitación programada antes de que fuera obligatoria.
+  Future<void> _indicarDosis(Prevencion p) async {
+    final formulario = GlobalKey<FormState>();
+    final dosis = TextEditingController(), unidad = TextEditingController();
+    final guardar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Dosis de ${p.nombre}'),
+        content: Form(
+          key: formulario,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CampoEtiquetado(
+              etiqueta: 'Dosis *',
+              child: TextFormField(
+                controller: dosis,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: decoracionCampo(pista: '0'),
+                validator: (t) {
+                  final v = double.tryParse((t ?? '').trim().replaceAll(',', '.'));
+                  return v == null || !v.isFinite || v <= 0 || v > 9999999.999 ? 'Dosis positiva' : null;
+                },
+              ),
+            ),
+            SelectorUnidad(controlador: unidad),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              if (formulario.currentState!.validate()) Navigator.pop(context, true);
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    final valor = double.tryParse(dosis.text.trim().replaceAll(',', '.'));
+    final medida = unidad.text;
+    dosis.dispose();
+    unidad.dispose();
+    if (guardar != true || valor == null || !mounted) return;
+    final error = await Tratamientos.instance.indicarDosis(
+      animal: widget.animal, prevencion: p, dosis: valor, unidad: medida,
+    );
+    if (!mounted) return;
+    avisar(context, error ?? 'Dosis indicada. El trabajador ya puede aplicarla.');
+    if (error == null) _recargar();
   }
 
   Widget _estado<T>(
@@ -117,12 +169,14 @@ class _HistorialTratamientosState extends State<HistorialTratamientos> {
                           const SizedBox(height: 10),
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: ChipEstado(
-                              t.estado,
-                              tipo: t.vigente
-                                  ? TipoChip.exito
-                                  : TipoChip.neutro,
-                            ),
+                            child: t.sinSincronizar
+                                ? const ChipEstado('Guardado en el dispositivo', tipo: TipoChip.advertencia)
+                                : ChipEstado(
+                                    t.estado,
+                                    tipo: t.vigente
+                                        ? TipoChip.exito
+                                        : TipoChip.neutro,
+                                  ),
                           ),
                           const SizedBox(height: 8),
                           Text('${t.dosis} ${t.unidad} · ${t.via}'),
@@ -138,7 +192,7 @@ class _HistorialTratamientosState extends State<HistorialTratamientos> {
                             Text('Cierre: ${fechaCorta(t.fechaFin!)}'),
                             Text('Motivo: ${t.motivoFin ?? 'Sin registrar'}'),
                           ],
-                          if (editar && t.vigente)
+                          if (editar && t.vigente && !t.sinSincronizar)
                             Wrap(
                               spacing: 8,
                               children: [
@@ -199,13 +253,25 @@ class _HistorialTratamientosState extends State<HistorialTratamientos> {
                           const SizedBox(height: 8),
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: ChipEstado(
-                              p.estadoTexto,
-                              tipo: p.pendiente
-                                  ? TipoChip.advertencia
-                                  : TipoChip.neutro,
-                            ),
+                            child: p.sinSincronizar
+                                ? const ChipEstado('Guardado en el dispositivo', tipo: TipoChip.advertencia)
+                                : ChipEstado(
+                                    p.estadoTexto,
+                                    tipo: p.pendiente
+                                        ? TipoChip.advertencia
+                                        : TipoChip.neutro,
+                                  ),
                           ),
+                          if (p.dosis != null) Text('Dosis: ${numeroCorto(p.dosis!)} ${p.unidad ?? ''}'),
+                          // Vacunas anteriores a la dosis obligatoria: el veterinario la completa una vez.
+                          if (editar && p.faltaDosis && !p.sinSincronizar)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: () => _indicarDosis(p),
+                                child: const Text('Indicar dosis'),
+                              ),
+                            ),
                           if (p.realizada != null)
                             Text('Realizado: ${fechaCorta(p.realizada!)}'),
                           if (p.resultado?.isNotEmpty == true) Text('Resultado: ${p.resultado}'),

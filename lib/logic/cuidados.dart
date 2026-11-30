@@ -55,8 +55,10 @@ class AplicacionCuidado {
     required this.unidad,
     this.observacion,
     this.version,
+    this.sinSincronizar = false,
   });
 
+  final bool sinSincronizar;
   final String id;
   final String animalId;
   final String indicacionId;
@@ -77,6 +79,7 @@ class AplicacionCuidado {
         unidad: dato['unidad'] as String,
         observacion: dato['observacion'] as String?,
         version: (dato['version'] as num?)?.toInt(),
+        sinSincronizar: dato['sinSincronizar'] == true,
       );
 }
 
@@ -89,9 +92,11 @@ class ObservacionCuidado {
     required this.observado,
     required this.cuidado,
     this.version,
+    this.sinSincronizar = false,
   });
 
   final int? version;
+  final bool sinSincronizar;
 
   final String id;
   final String animalId;
@@ -106,6 +111,7 @@ class ObservacionCuidado {
         observado: dato['observado'] as String,
         cuidado: dato['cuidadoRealizado'] as String,
         version: (dato['version'] as num?)?.toInt(),
+        sinSincronizar: dato['sinSincronizar'] == true,
       );
 }
 
@@ -252,8 +258,12 @@ class Cuidados {
       _leer('prevenciones'),
       _leer('aplicaciones'),
     ]);
-    final tratamientos = resultados[0] as List<dynamic>;
-    final prevenciones = resultados[1] as List<dynamic>;
+    // RF-07: las indicaciones creadas en este celular sin conexión también se pueden aplicar.
+    final tratamientos = Sincronizacion.mezclar(resultados[0] as List<dynamic>,
+        await Sincronizacion.instance.sinEnviar({'Tratamiento'}));
+    final prevenciones = Sincronizacion.mezclar(resultados[1] as List<dynamic>, [
+      for (final p in await Sincronizacion.instance.sinEnviar({'Prevención'})) {'estado': 'Pendiente', ...p},
+    ]);
     // Aplicaciones vigentes por indicación, para el contador.
     final aplicadas = <String, int>{};
     final remotas = resultados[2] as List<dynamic>;
@@ -308,7 +318,8 @@ class Cuidados {
   }
 
   Future<List<AplicacionCuidado>> aplicacionesDe(Animal animal) async {
-    final datos = await _leer('aplicaciones?fichaBovinaId=${animal.id}') as List<dynamic>;
+    final datos = Sincronizacion.mezclar(await _leer('aplicaciones?fichaBovinaId=${animal.id}') as List<dynamic>,
+        await Sincronizacion.instance.sinEnviar({'Aplicación'}, animalId: animal.id));
     return [
       for (final d in datos)
         if (d is Map<String, dynamic> &&
@@ -399,7 +410,8 @@ class Cuidados {
   }
 
   Future<List<ObservacionCuidado>> observacionesDe(Animal animal) async {
-    final datos = await _leer('observacionescuidados?fichaBovinaId=${animal.id}') as List<dynamic>;
+    final datos = Sincronizacion.mezclar(await _leer('observacionescuidados?fichaBovinaId=${animal.id}') as List<dynamic>,
+        await Sincronizacion.instance.sinEnviar({'Observación'}, animalId: animal.id));
     return [
       for (final d in datos)
         if (d is Map<String, dynamic> && d['fichaBovinaId'] == animal.id && d['anulado'] != true)

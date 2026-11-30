@@ -5,6 +5,7 @@ import '../models/granja.dart';
 import '../models/miembro.dart';
 import 'sesion.dart';
 import 'documentos.dart';
+import 'sincronizacion.dart';
 
 typedef Vinculo = ({Granja granja, RolMiembro rol});
 typedef Resumen = ({int miembros, int pendientes});
@@ -55,25 +56,32 @@ class Granjas {
   bool get sesionAdministradora =>
       Sesion.instance.id != null && _cuentaAdministradora == Sesion.instance.id;
 
+  // 2.1. RF-07: rol, granjas y equipo quedan copiados en el celular para entrar sin conexión.
+  Future<List<Map<String, dynamic>>> _filas(String clave, Future<dynamic> Function() consulta) async =>
+      (await Sincronizacion.instance.leer('granjas/$clave', consulta) as List)
+          .map((fila) => Map<String, dynamic>.from(fila as Map))
+          .toList();
+
   Future<bool> esAdministrador() async {
-    final administrador = await _db.rpc('es_administrador') == true;
+    final administrador =
+        await Sincronizacion.instance.leer('granjas/administrador', () => _db.rpc('es_administrador')) == true;
     _cuentaAdministradora = administrador ? Sesion.instance.id : null;
     return administrador;
   }
 
   /// Supabase aplica los permisos del administrador; no depende de sus vínculos como dueño.
   Future<List<Granja>> todas() async {
-    final filas = await _db.from('granjas').select().order('nombre');
+    final filas = await _filas('todas', () => _db.from('granjas').select().order('nombre'));
     return [for (final fila in filas) Granja.fromMap(fila, dueno: '')];
   }
 
   /// 4. Trae las granjas de la cuenta actual con su rol en cada una.
   Future<List<Vinculo>> misVinculos() async {
-    final filas = await _db
+    final filas = await _filas('vinculos', () => _db
         .from('vinculaciones')
         .select('rol, granjas(*)')
         .eq('cuenta_id', Sesion.instance.id ?? '')
-        .eq('activa', true);
+        .eq('activa', true));
     return [
       for (final fila in filas)
         (
@@ -94,23 +102,25 @@ class Granjas {
 
   /// 6. Trae los miembros activos de la granja actual.
   Future<List<Miembro>> miembros() async {
-    final filas = await _db
+    final granja = actual.id;
+    final filas = await _filas('miembros/$granja', () => _db
         .from('vinculaciones')
         .select('cuenta_id, rol, cuentas(nombre, identificador)')
-        .eq('granja_id', actual.id)
-        .eq('activa', true);
+        .eq('granja_id', granja)
+        .eq('activa', true));
     return filas.map(Miembro.fromMap).toList();
   }
 
   /// 7. Trae las invitaciones pendientes de la granja actual.
   Future<List<Invitacion>> invitaciones() async {
-    final filas = await _db
+    final granja = actual.id;
+    final filas = await _filas('invitaciones/$granja', () => _db
         .from('invitaciones')
         .select()
-        .eq('granja_id', actual.id)
+        .eq('granja_id', granja)
         .eq('vigente', true)
         .eq('aceptada', false)
-        .order('enviada_en');
+        .order('enviada_en'));
     return filas.map(Invitacion.fromMap).toList();
   }
 
@@ -240,8 +250,14 @@ class Granjas {
   /// 11. Trae las invitaciones pendientes dirigidas al correo de la cuenta actual.
   Future<List<Invitacion>> misInvitaciones() async {
     final correo = (Sesion.instance.usuario ?? '').toLowerCase();
-    final filas = (await _db.rpc('mis_invitaciones') as List)
-        .cast<Map<String, dynamic>>();
+    final List<Map<String, dynamic>> filas;
+    try {
+      filas = (await _db.rpc('mis_invitaciones') as List).cast<Map<String, dynamic>>();
+    } catch (error) {
+      // RF-07: sin conexión no se aceptan invitaciones; se revisan al volver a entrar con red.
+      if (Sincronizacion.sinConexion(error)) return [];
+      rethrow;
+    }
     return filas
         .map(Invitacion.fromMap)
         .where((i) => i.correo.toLowerCase() == correo)

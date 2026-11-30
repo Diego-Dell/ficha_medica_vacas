@@ -56,7 +56,11 @@ class Clinica {
   Future<List<RegistroClinico>> antecedentes(String animalId, {required bool reproductivos}) async {
     try {
       final ruta = reproductivos ? '/eventosreproductivos' : '/fichasbovinas/${Uri.encodeComponent(animalId)}/atenciones';
-      final datos = await Sincronizacion.instance.leer('clinica$ruta', () => _pedir('GET', ruta)) as List<dynamic>;
+      // RF-07: también se muestran los registros guardados en el celular que aún no se enviaron.
+      final datos = Sincronizacion.mezclar(
+        await Sincronizacion.instance.leer('clinica$ruta', () => _pedir('GET', ruta)) as List<dynamic>,
+        await Sincronizacion.instance.sinEnviar({reproductivos ? 'Reproducción' : 'Clínica'}, animalId: animalId),
+      );
       final registros = datos.map((d) => RegistroClinico.desdeApi(d as Map<String, dynamic>, reproductivo: reproductivos))
           .where((r) => r.animalId == animalId).toList();
       registros.sort((a, b) => b.fecha.compareTo(a.fecha));
@@ -72,7 +76,10 @@ class Clinica {
   Future<List<RegistroClinico>> valoracionesDeAnimales(List<Animal> animales) async {
     if (animales.isEmpty) return [];
     final ids = animales.map((a) => a.id).toSet();
-    final datos = await Sincronizacion.instance.leer('clinica/eventosreproductivos', () => _pedir('GET', '/eventosreproductivos')) as List<dynamic>;
+    final datos = Sincronizacion.mezclar(
+      await Sincronizacion.instance.leer('clinica/eventosreproductivos', () => _pedir('GET', '/eventosreproductivos')) as List<dynamic>,
+      await Sincronizacion.instance.sinEnviar({'Reproducción'}),
+    );
     return datos
         .map((d) => RegistroClinico.desdeApi(
               d as Map<String, dynamic>, reproductivo: true))

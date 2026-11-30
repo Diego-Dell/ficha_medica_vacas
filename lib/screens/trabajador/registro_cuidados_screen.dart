@@ -363,7 +363,7 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
             if (_indicacion != null && !_indicacion!.tieneDosis)
               const AvisoVetLink(
                 titulo: 'Falta la dosis o la unidad de la indicación.',
-                texto: 'El veterinario debe completar la prescripción para poder aplicarla.',
+                texto: 'El veterinario debe indicarla desde la ficha del animal (Indicar dosis) para poder aplicarla.',
               ),
             CampoEtiquetado(
               etiqueta: 'Observaciones',

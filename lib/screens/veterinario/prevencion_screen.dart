@@ -67,7 +67,7 @@ class _PrevencionScreenState extends State<PrevencionScreen> {
     }
     await mostrarRegistroGuardado(
       context,
-      estado: widget.control == null ? Sincronizacion.instance.ultimoEstado : null,
+      estado: Sincronizacion.instance.ultimoEstado,
     );
     if (mounted) Navigator.pop(context, true);
   }

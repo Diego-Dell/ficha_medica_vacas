@@ -323,14 +323,14 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
                     controlador: _via,
                     maximo: 60,
                   ),
-                  _periodo('Cada *', _frecuencia, 720, _intervalo, UnidadIntervalo.values,
+                  _periodo('Cada *', _frecuencia, _intervalo.maximo, _intervalo, UnidadIntervalo.values,
                       (u) => setState(() => _intervalo = u)),
                   FechaIndicacion(
                     etiqueta: 'Inicio *',
                     fecha: _inicio,
                     alCambiar: (v) => setState(() => _inicio = v),
                   ),
-                  _periodo('Duración *', _duracion, 365, _unidadDuracion,
+                  _periodo('Duración *', _duracion, _unidadDuracion.maximo, _unidadDuracion,
                       const [UnidadIntervalo.dias, UnidadIntervalo.meses],
                       (u) => setState(() => _unidadDuracion = u)),
                   // Total de dosis calculado; es el que verá el trabajador al aplicar.
@@ -339,7 +339,7 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
                     builder: (context, _) {
                       final cada = int.tryParse(_frecuencia.text);
                       final dias = int.tryParse(_duracion.text);
-                      final total = cada == null || cada < 1 || cada > 720 || dias == null || dias < 1 || dias > 365
+                      final total = cada == null || cada < 1 || cada > _intervalo.maximo || dias == null || dias < 1 || dias > _unidadDuracion.maximo
                           ? null
                           : totalDosis(textoCada(cada, _intervalo), textoCada(dias, _unidadDuracion), inicio: _inicio);
                       return AvisoVetLink(
