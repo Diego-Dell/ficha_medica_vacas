@@ -1,6 +1,10 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../logic/fichas.dart';
+import '../../logic/importacion_ganado.dart';
 import '../../logic/clinica.dart';
 import '../../logic/consulta_ganado.dart';
 import '../../logic/granjas.dart';
@@ -51,6 +55,49 @@ class _GanadoScreenState extends State<GanadoScreen> {
 
   Future<void> _abrir(Widget pantalla) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => pantalla));
+    if (mounted) _recargar();
+  }
+
+  // 4. Importar desde otro sistema ganadero: el adaptador traduce el archivo y se confirma antes de guardar.
+  Future<void> _importar() async {
+    final mensajero = ScaffoldMessenger.of(context);
+    final LecturaGanado lectura;
+    try {
+      final archivos = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['csv', 'txt', 'json']);
+      if (archivos.isEmpty) return;
+      final archivo = archivos.first;
+      final fuente = FuenteGanado.desdeArchivo(archivo.name, utf8.decode(await archivo.readAsBytes(), allowMalformed: true));
+      lectura = fuente.leer();
+    } on FormatException catch (e) {
+      mensajero.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!mounted) return;
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: const Text('Importar ganado'),
+        content: SingleChildScrollView(
+          child: Text([
+            '${lectura.animales.length} animales listos para importar.',
+            if (lectura.errores.isNotEmpty) '\nNo se importarán:\n${lectura.errores.take(8).join('\n')}',
+            if (lectura.errores.length > 8) '… y ${lectura.errores.length - 8} más.',
+          ].join('\n')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Cancelar')),
+          if (lectura.animales.isNotEmpty)
+            FilledButton(onPressed: () => Navigator.pop(contexto, true), child: const Text('Importar')),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+    final resultado = await ImportacionGanado().importar(lectura);
+    mensajero.showSnackBar(SnackBar(
+      content: Text('${resultado.creados} fichas creadas'
+          '${resultado.omitidos > 0 ? ' · ${resultado.omitidos} ya existían' : ''}'
+          '${resultado.errores.isNotEmpty ? ' · ${resultado.errores.length} con errores' : ''}'),
+    ));
     if (mounted) _recargar();
   }
 
@@ -122,6 +169,16 @@ class _GanadoScreenState extends State<GanadoScreen> {
           decoration: decoracionCampo(pista: 'Buscar por identificación o nombre', icono: 'buscar'),
           onChanged: (_) => setState(() {}),
         ),
+        if (puedeCrear)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _importar,
+              style: TextButton.styleFrom(foregroundColor: colorVerde),
+              icon: const Icon(Icons.upload_file, size: 20),
+              label: const Text('Importar desde otro sistema'),
+            ),
+          ),
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
