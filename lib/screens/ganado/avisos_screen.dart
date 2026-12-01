@@ -20,11 +20,32 @@ class AvisosScreen extends StatefulWidget {
   State<AvisosScreen> createState() => _AvisosScreenState();
 }
 
-class _AvisosScreenState extends State<AvisosScreen> {
+// 1. La pantalla observa los avisos: si otra parte de la app los recarga, se redibuja sola.
+class _AvisosScreenState extends State<AvisosScreen> implements ObservadorAvisos {
   late Future<AvisosGranja> _avisos = _cargar();
   bool? _soloVencidos;
 
-  // 1. También reprograma los recordatorios del celular.
+  @override
+  void initState() {
+    super.initState();
+    Avisos.instance.suscribir(this);
+  }
+
+  @override
+  void dispose() {
+    Avisos.instance.desuscribir(this);
+    super.dispose();
+  }
+
+  @override
+  void avisosActualizados(AvisosGranja avisos) {
+    if (!mounted) return;
+    setState(() {
+      _avisos = Future.value(avisos);
+    });
+  }
+
+  // 2. Al cargar, Avisos también avisa a Notificaciones para reprogramar los recordatorios.
   Future<AvisosGranja> _cargar() => Avisos.instance.cargar();
 
   void _recargar() {

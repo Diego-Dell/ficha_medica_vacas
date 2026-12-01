@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/granja.dart';
+import 'avisos.dart';
 import 'fichas.dart';
 import 'clinica.dart';
 import 'tratamientos.dart';
@@ -91,6 +92,8 @@ class Sesion {
     // RF-07: también envía los pendientes con la app cerrada.
     unawaited(programarSincronizacion());
     unawaited(Notificaciones.instance.iniciar());
+    // Observer: los recordatorios se reprograman cada vez que cambian los avisos sanitarios.
+    Avisos.instance.suscribir(Notificaciones.instance);
 
     // 3.2. Escucha los enlaces con token_hash; el que abrió la app llega antes de escuchar, así que se pide aparte.
     final enlaces = AppLinks();

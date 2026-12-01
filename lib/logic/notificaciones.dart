@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as zonas;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'avisos.dart';
 import 'consulta_ganado.dart';
 
 // 1. Recordatorio local: no necesita internet ni servidor, lo programa el propio celular.
@@ -53,10 +55,15 @@ List<Recordatorio> recordatoriosDe(
   return lista.where((r) => r.fecha.isAfter(momento)).toList()..sort((a, b) => a.fecha.compareTo(b.fecha));
 }
 
-// 3. Singleton que programa los recordatorios en Android.
-class Notificaciones {
+// 3. Singleton que programa los recordatorios en Android; observa los avisos de la granja.
+class Notificaciones implements ObservadorAvisos {
   Notificaciones._();
   static final instance = Notificaciones._();
+
+  // 3.1. Cada vez que cambian los avisos, reemplaza los recordatorios del celular.
+  @override
+  void avisosActualizados(AvisosGranja avisos) =>
+      unawaited(programar(recordatoriosDe(avisos.prevenciones, avisos.tratamientos)));
 
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _listo = false;
