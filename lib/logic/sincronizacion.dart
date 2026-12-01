@@ -21,8 +21,35 @@ enum EstadoRegistro {
   final String etiqueta;
 }
 
-// 2. Registro guardado en el celular: conserva granja, animal, autor y el cuerpo con su id.
-class Pendiente {
+// 2. Patrón Command: cada operación sanitaria se guarda como un objeto que sabe ejecutarse más tarde.
+//    Cliente: las fachadas (Clínica, Tratamientos, Cuidados) crean el comando al llamar a guardar().
+//    Comando: Pendiente. Receptor: ReceptorApi, que hace el pedido HTTP.
+//    Invocador: Sincronizacion, que guarda la cola en el celular y ejecuta los comandos al haber red.
+abstract class ComandoSanitario {
+  Future<http.Response> ejecutar(ReceptorApi api);
+}
+
+// 2.1. Receptor: sabe cómo hablar con la API web; los comandos no conocen la dirección ni el token.
+class ReceptorApi {
+  ReceptorApi(this._http, String api, this._token) : _base = api.replaceFirst(RegExp(r'/+$'), '');
+
+  final http.Client _http;
+  final String _base;
+  final String _token;
+
+  Future<http.Response> enviar(String metodo, String ruta, Map<String, dynamic> cuerpo) async {
+    final pedido = http.Request(metodo, Uri.parse('$_base$ruta'))
+      ..headers.addAll({'Authorization': 'Bearer $_token', 'Content-Type': 'application/json'})
+      ..body = jsonEncode(cuerpo);
+    return http.Response.fromStream(await _http.send(pedido).timeout(const Duration(seconds: 60)));
+  }
+
+  Future<http.Response> consultar(String ruta) =>
+      _http.get(Uri.parse('$_base$ruta'), headers: {'Authorization': 'Bearer $_token'}).timeout(const Duration(seconds: 60));
+}
+
+// 2.2. Comando concreto: registro guardado en el celular con granja, animal, autor y el cuerpo con su id.
+class Pendiente implements ComandoSanitario {
   Pendiente({
     required this.id,
     required this.tipo,
@@ -54,6 +81,10 @@ class Pendiente {
 
   bool get porEnviar => estado == EstadoRegistro.guardadoEnDispositivo || estado == EstadoRegistro.pendiente;
   bool get esCorreccion => recursoId != null;
+
+  // 2.3. Ejecutar el comando: el receptor envía el registro con su método y ruta guardados.
+  @override
+  Future<http.Response> ejecutar(ReceptorApi api) => api.enviar(metodo, ruta, cuerpo);
 
   Map<String, Object?> aFila() => {
         'id': id,
@@ -294,23 +325,20 @@ class Sincronizacion {
     }
   }
 
-  // 10. Reintenta en orden los pendientes de la cuenta actual; un mismo id nunca se duplica en el servidor.
+  // 10. Invocador: ejecuta en orden los comandos de la cuenta actual; un mismo id nunca se duplica en el servidor.
   Future<void> sincronizar() async {
     final almacen = _almacen;
     final cuenta = _cuenta();
     final token = _token();
     if (almacen == null || _sincronizando || cuenta == null || token == null || _api.isEmpty) return;
     _sincronizando = true;
-    final base = _api.replaceFirst(RegExp(r'/+$'), '');
+    final api = ReceptorApi(_http, _api, token);
     try {
       for (final pendiente in await almacen.todos()) {
         if (!pendiente.porEnviar || pendiente.autorId != cuenta) continue;
         final http.Response respuesta;
         try {
-          final pedido = http.Request(pendiente.metodo, Uri.parse('$base${pendiente.ruta}'))
-            ..headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'})
-            ..body = jsonEncode(pendiente.cuerpo);
-          respuesta = await http.Response.fromStream(await _http.send(pedido).timeout(const Duration(seconds: 60)));
+          respuesta = await pendiente.ejecutar(api);
         } catch (error) {
           if (!sinConexion(error)) rethrow;
           pendiente
@@ -324,7 +352,7 @@ class Sincronizacion {
         pendiente.intentos += 1;
         // 11.1. Un control ya cambiado da 409: solo cuenta como enviado si el servidor tiene este mismo resultado.
         if (estado == 409 && pendiente.tipo == 'Control' &&
-            !await _controlRegistrado(base, token, pendiente)) {
+            !await _controlRegistrado(api, pendiente)) {
           pendiente
             ..estado = EstadoRegistro.rechazado
             ..error = 'Otra persona actualizó este control antes de sincronizar. Revisalo en Avisos.';
@@ -357,12 +385,11 @@ class Sincronizacion {
     }
   }
 
-  Future<bool> _controlRegistrado(String base, String token, Pendiente pendiente) async {
+  Future<bool> _controlRegistrado(ReceptorApi api, Pendiente pendiente) async {
     final id = RegExp(r'/prevenciones/([^/]+)/').firstMatch(pendiente.ruta)?.group(1);
     if (id == null) return false;
     try {
-      final respuesta = await _http.get(Uri.parse('$base/api/prevenciones/$id'),
-          headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 60));
+      final respuesta = await api.consultar('/api/prevenciones/$id');
       if (respuesta.statusCode != 200) return false;
       final datos = jsonDecode(respuesta.body);
       return datos is Map &&
