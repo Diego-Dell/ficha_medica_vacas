@@ -28,7 +28,8 @@ import 'apoyo.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final hoy = DateTime.now();
-  final ayer = hoy.subtract(const Duration(days: 1));
+  // El día 1 "ayer" caería en el mes anterior y el resumen del mes no lo contaría.
+  final ayer = hoy.day > 1 ? hoy.subtract(const Duration(days: 1)) : hoy;
   final haceTresDias = hoy.subtract(const Duration(days: 3));
 
   final fichasApi = [
