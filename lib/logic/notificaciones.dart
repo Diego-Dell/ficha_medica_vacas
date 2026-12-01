@@ -7,7 +7,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as zonas;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'avisos.dart';
+import '../patrones/observer/observador_avisos.dart';
 import 'consulta_ganado.dart';
 
 // 1. Recordatorio local: no necesita internet ni servidor, lo programa el propio celular.

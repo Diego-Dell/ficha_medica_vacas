@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../logic/avisos.dart';
-import '../logic/granjas.dart';
-import '../models/miembro.dart';
-import 'dueno_granja/granja_revision_screen.dart';
-import 'dueno_granja/mi_granja_screen.dart';
-import 'trabajador/cuidados_hoy_screen.dart';
-import 'veterinario/seguimiento_veterinario_screen.dart';
-import 'administrador/administracion_screen.dart';
+import '../../logic/granjas.dart';
+import '../../models/miembro.dart';
+import '../../screens/administrador/administracion_screen.dart';
+import '../../screens/dueno_granja/granja_revision_screen.dart';
+import '../../screens/dueno_granja/mi_granja_screen.dart';
+import '../../screens/trabajador/cuidados_hoy_screen.dart';
+import '../../screens/veterinario/seguimiento_veterinario_screen.dart';
+import '../observer/avisos.dart';
 
-// 1. Elige la pantalla de inicio según el rol (Factory).
+// 1. Patrón Factory: crea la pantalla de inicio según el rol, sin que el login ni Mis granjas conozcan los roles.
 abstract final class InicioPorRol {
   // 2. Nombre de la ruta de inicio, para volver a ella.
   static const ruta = 'inicio';

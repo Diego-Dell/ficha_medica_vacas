@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../logic/avisos.dart';
+import '../../patrones/observer/avisos.dart';
 import '../../logic/consulta_ganado.dart';
 import '../../logic/granjas.dart';
 import '../../models/miembro.dart';

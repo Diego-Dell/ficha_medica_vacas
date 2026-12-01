@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../logic/fichas.dart';
-import '../../logic/importacion_ganado.dart';
+import '../../patrones/adapter/importacion_ganado.dart';
 import '../../logic/clinica.dart';
 import '../../logic/consulta_ganado.dart';
 import '../../logic/granjas.dart';

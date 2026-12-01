@@ -14,7 +14,7 @@ import 'package:ficha_medica_vacas/screens/administrador/administracion_screen.d
 import 'package:ficha_medica_vacas/screens/administrador/confirmar_granja_screen.dart';
 import 'package:ficha_medica_vacas/screens/administrador/cuenta_administrativa_screen.dart';
 import 'package:ficha_medica_vacas/screens/dueno_granja/granja_revision_screen.dart';
-import 'package:ficha_medica_vacas/screens/inicio_por_rol.dart';
+import 'package:ficha_medica_vacas/patrones/factory/inicio_por_rol.dart';
 
 import 'apoyo.dart';
 

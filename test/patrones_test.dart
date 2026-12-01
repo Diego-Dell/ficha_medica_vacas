@@ -6,10 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:ficha_medica_vacas/logic/avisos.dart';
-import 'package:ficha_medica_vacas/logic/constructor_reporte.dart';
+import 'package:ficha_medica_vacas/patrones/observer/avisos.dart';
 import 'package:ficha_medica_vacas/logic/fichas.dart';
-import 'package:ficha_medica_vacas/logic/importacion_ganado.dart';
+import 'package:ficha_medica_vacas/patrones/adapter/importacion_ganado.dart';
 import 'package:ficha_medica_vacas/logic/reportes.dart';
 import 'package:ficha_medica_vacas/logic/sincronizacion.dart';
 import 'package:ficha_medica_vacas/logic/tratamientos.dart';

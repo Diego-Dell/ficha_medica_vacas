@@ -7,7 +7,7 @@ import '../../logic/granjas.dart';
 import '../../logic/sesion.dart';
 import '../administrador/administracion_screen.dart';
 import '../../widgets/vetlink.dart';
-import '../inicio_por_rol.dart';
+import '../../patrones/factory/inicio_por_rol.dart';
 import 'crear_cuenta_screen.dart';
 import 'recuperar_screen.dart';
 import '../dueno_granja/registrar_granja_screen.dart';

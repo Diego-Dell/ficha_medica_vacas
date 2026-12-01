@@ -9,7 +9,7 @@ import '../../models/miembro.dart';
 import '../../widgets/vetlink.dart';
 import '../../widgets/historial_cuidados.dart';
 import '../../widgets/historial_tratamientos.dart';
-import '../inicio_por_rol.dart';
+import '../../patrones/factory/inicio_por_rol.dart';
 import 'dar_de_baja_screen.dart';
 import '../../widgets/historial_clinico.dart';
 import 'editar_ficha_screen.dart';
