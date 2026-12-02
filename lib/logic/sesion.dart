@@ -33,6 +33,8 @@ class Sesion {
   static const cuentaExistente = 'Ya existe una cuenta con ese correo. Iniciá sesión';
 
   GoTrueClient? _auth;
+  SupabaseClient? _datos;
+  String? _nombreCuenta, _cuentaDelNombre;
 
   /// Pantalla del último enlace del correo que abrió la app, mientras su resultado no se atienda.
   String? _enlace;
@@ -84,6 +86,7 @@ class Sesion {
       authOptions: FlutterAuthClientOptions(detectSessionInUriPredicate: recordarEnlace),
     );
     _auth = Supabase.instance.client.auth;
+    _datos = Supabase.instance.client;
     Granjas.instance.conectar(Supabase.instance.client);
     Fichas.instance.conectar(Supabase.instance.client);
     Clinica.instance.conectar(Supabase.instance.client);
@@ -156,6 +159,8 @@ class Sesion {
   @visibleForTesting
   set auth(GoTrueClient cliente) {
     _auth = cliente;
+    _nombreCuenta = null;
+    _cuentaDelNombre = null;
     _alRecuperar = null;
     _recuperacionPendiente = false;
     _recuperacionDetectada = false;
@@ -166,7 +171,29 @@ class Sesion {
   String? get usuario => _auth?.currentUser?.email;
 
   /// 4. Devuelve el nombre registrado o, si no tiene, el correo.
-  String get nombre => _auth?.currentUser?.userMetadata?['nombre'] as String? ?? usuario ?? '';
+  String get nombre => _cuentaDelNombre == id && _nombreCuenta != null
+      ? _nombreCuenta!
+      : _auth?.currentUser?.userMetadata?['nombre'] as String? ?? usuario ?? '';
+
+  // La administración y los encabezados usan la misma fuente: cuentas.nombre.
+  // RF-07 conserva una copia por cuenta; los metadatos son solo un respaldo.
+  Future<void> actualizarNombre({SupabaseClient? cliente, bool soloCopia = false}) async {
+    final cuenta = id;
+    final db = cliente ?? _datos;
+    if (cuenta == null || db == null) return;
+    try {
+      final fila = await Sincronizacion.instance.leer('perfil/nombre', () =>
+          db.from('cuentas').select('nombre').eq('id', cuenta).single().timeout(const Duration(seconds: 8)), soloCopia: soloCopia);
+      if (id != cuenta) return;
+      final nombre = (fila as Map)['nombre'] as String?;
+      if (nombre != null && nombre.trim().isNotEmpty) {
+        _nombreCuenta = nombre.trim();
+        _cuentaDelNombre = cuenta;
+      }
+    } on Exception {
+      // Una falta de conexión no impide continuar con el perfil guardado.
+    }
+  }
 
   bool get iniciada => _auth?.currentSession != null;
   Granja? granjaRegistrada;

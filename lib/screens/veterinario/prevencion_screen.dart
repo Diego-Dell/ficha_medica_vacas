@@ -157,7 +157,7 @@ class _PrevencionScreenState extends State<PrevencionScreen> {
                   fecha: _fecha,
                   minima: widget.control == null
                       ? DateUtils.dateOnly(DateTime.now())
-                      : null,
+                      : primerDiaDelAnimal(_animal, DateTime(2000)),
                   maxima: widget.control == null
                       ? null
                       : DateUtils.dateOnly(DateTime.now()),

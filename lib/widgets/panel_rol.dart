@@ -147,6 +147,15 @@ class PanelRol extends StatefulWidget {
 class _PanelRolState extends State<PanelRol> {
   int _pestana = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // Al reanudar se muestra el nombre descargado y se actualiza si hay internet.
+    Sesion.instance.actualizarNombre().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   // 1. Pestañas disponibles según el rol (Reportes solo para dueño y veterinario).
   bool get _mostrarReportes =>
       widget.mostrarGanado &&

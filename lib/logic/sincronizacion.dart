@@ -17,6 +17,19 @@ export '../patrones/command/comando_sanitario.dart';
 export '../patrones/command/pendiente.dart';
 export '../patrones/command/receptor_api.dart';
 
+// Se conserva para reintentar, pero no se confunde con una pérdida de internet.
+class ServidorNoDisponible implements Exception {
+  const ServidorNoDisponible();
+  @override
+  String toString() => 'El servidor no está disponible por el momento';
+}
+
+class SinDatosDescargados implements Exception {
+  const SinDatosDescargados();
+  @override
+  String toString() => 'Conectate una vez para descargar los datos de tu cuenta';
+}
+
 // 1. y 2. Estados del registro y participantes del Command: lib/patrones/command/.
 
 // 3. Dónde se guardan pendientes y copias descargadas (SQLite en la app, memoria en las pruebas).
@@ -117,6 +130,7 @@ class Sincronizacion {
   final cambios = ValueNotifier<int>(0);
   DateTime? ultimaSincronizacion;
   EstadoRegistro? ultimoEstado;
+  String? ultimoMotivoPendiente;
 
   bool get activa => _almacen != null;
 
@@ -162,12 +176,13 @@ class Sincronizacion {
     if (token != null) _token = token;
     if (cuenta != null) _cuenta = cuenta;
     ultimoEstado = null;
+    ultimoMotivoPendiente = null;
   }
 
   // 7. Fallos que indican falta de conexión (no un rechazo del servidor).
   static bool sinConexion(Object error) =>
       error is SocketException || error is http.ClientException || error is TimeoutException ||
-      error is AuthRetryableFetchException;
+      error is AuthRetryableFetchException || error is ServidorNoDisponible;
 
   // 8. Guardar un registro sanitario: queda en el celular y se envía; sin red queda "Guardado en el dispositivo".
   Future<EstadoRegistro> guardar({
@@ -182,6 +197,7 @@ class Sincronizacion {
     String? recursoId,
   }) async {
     // 8.1. Un registro nuevo lleva su id en el cuerpo; una corrección usa un id propio y no lo envía.
+    ultimoMotivoPendiente = null;
     final idPendiente = recursoId == null ? (cuerpo['id'] ?? const Uuid().v4()) as String : const Uuid().v4();
     final datos = recursoId == null ? {...cuerpo, 'id': idPendiente} : cuerpo;
     await _listo();
@@ -216,7 +232,14 @@ class Sincronizacion {
       _avisar();
       return ultimoEstado = EstadoRegistro.sincronizado;
     } catch (error) {
-      if (sinConexion(error)) return ultimoEstado = EstadoRegistro.guardadoEnDispositivo;
+      if (sinConexion(error)) {
+        ultimoMotivoPendiente = error is ServidorNoDisponible
+            ? 'El servidor no está disponible por el momento.'
+            : 'No se pudo confirmar el envío por la conexión.';
+        pendiente.error = ultimoMotivoPendiente;
+        await almacen.guardar(pendiente);
+        return ultimoEstado = EstadoRegistro.guardadoEnDispositivo;
+      }
       // 9. Con conexión y datos rechazados: no se guarda nada; la pantalla muestra el error para corregirlo.
       await almacen.borrar(pendiente.id);
       _avisar();
@@ -277,6 +300,7 @@ class Sincronizacion {
             ..error = _mensaje(respuesta);
         } else {
           pendiente.estado = EstadoRegistro.pendiente;
+          pendiente.error = 'El servidor no confirmó el envío. El registro sigue pendiente en este dispositivo.';
         }
         await almacen.guardar(pendiente);
         if (pendiente.estado != EstadoRegistro.sincronizado) break;
@@ -437,10 +461,15 @@ class Sincronizacion {
   }
 
   // 15. Lecturas con copia local: con red guarda lo descargado; sin red devuelve la última copia.
-  Future<dynamic> leer(String clave, Future<dynamic> Function() remoto) async {
+  Future<dynamic> leer(String clave, Future<dynamic> Function() remoto, {bool soloCopia = false}) async {
     await _listo();
     final almacen = _almacen;
     final llave = '${_cuenta() ?? ''}:$clave';
+    if (soloCopia) {
+      final copia = await almacen?.leerCopia(llave);
+      if (copia == null) throw const SinDatosDescargados();
+      return jsonDecode(copia);
+    }
     try {
       final datos = await remoto();
       if (almacen != null) await almacen.guardarCopia(llave, jsonEncode(datos));

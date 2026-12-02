@@ -14,7 +14,7 @@ Future<void> mostrarRegistroGuardado(BuildContext context, {EstadoRegistro? esta
       icono: enDispositivo ? 'sincronizado' : 'check',
       titulo: enDispositivo ? EstadoRegistro.guardadoEnDispositivo.etiqueta : 'Registro guardado',
       texto: enDispositivo
-          ? 'No hay conexión. El registro de ${Granjas.instance.actual.nombre} quedó pendiente y se enviará solo al recuperar internet. Podés verlo en Perfil › Sincronización.'
+          ? '${Sincronizacion.instance.ultimoMotivoPendiente ?? 'El envío todavía está pendiente.'} El registro está guardado solo en este dispositivo; aún no se confirmó en Supabase. Se reintentará automáticamente cuando haya conexión y el servidor esté disponible. Podés revisarlo en Perfil › Sincronización.'
           : 'La información de ${Granjas.instance.actual.nombre} se guardó correctamente.',
       acciones: [BotonPrincipal(texto: 'Continuar', alPresionar: () => Navigator.pop(context))],
     ),

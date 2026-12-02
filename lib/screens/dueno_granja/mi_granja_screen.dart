@@ -19,10 +19,21 @@ class MiGranjaScreen extends StatefulWidget {
 }
 
 class _MiGranjaScreenState extends State<MiGranjaScreen> {
-  late final Future<List<Animal>> _ganado = Fichas.instance.activos();
-  late final Future<List<Miembro>> _equipo = Granjas.instance.miembros();
+  late Future<List<Animal>> _ganado = Fichas.instance.activos();
+  late Future<List<Miembro>> _equipo = Granjas.instance.miembros();
 
-  void _abrir(Widget pantalla) => Navigator.push(context, MaterialPageRoute(builder: (_) => pantalla));
+  void _recargar() {
+    if (!mounted) return;
+    setState(() {
+      _ganado = Fichas.instance.activos();
+      _equipo = Granjas.instance.miembros();
+    });
+  }
+
+  Future<void> _abrir(Widget pantalla) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => pantalla));
+    _recargar();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +41,7 @@ class _MiGranjaScreenState extends State<MiGranjaScreen> {
     return PanelRol(
       rol: datos.rol.etiqueta,
       granja: datos.actual.nombre,
+      alVolverAlInicio: _recargar,
       alRegistrarGranja: () => _abrir(const RegistrarOtraGranjaScreen()),
       children: [
         FutureBuilder<List<Animal>>(

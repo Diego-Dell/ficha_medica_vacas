@@ -157,7 +157,7 @@ class Fichas {
     if (cuerpo != null) pedido.body = jsonEncode(cuerpo);
     // 7. El plan gratuito de Render tarda en despertar; se le da hasta un minuto.
     final respuesta = await http.Response.fromStream(await _http.send(pedido).timeout(const Duration(seconds: 60)));
-    if (respuesta.statusCode >= 500) throw http.ClientException('El servidor no está disponible. El registro se conserva para reintentar.');
+    if (respuesta.statusCode >= 500) throw const ServidorNoDisponible();
     if (respuesta.statusCode >= 400) throw ErrorApi(respuesta.statusCode, utf8.decode(respuesta.bodyBytes));
     return respuesta;
   }
@@ -173,6 +173,7 @@ class Fichas {
         403 => 'Tu rol no permite este cambio',
         409 => 'La ficha cambió. Actualizá sus datos antes de volver a guardar',
         400 when e.cuerpo.contains('ya existe') => 'Ya existe un animal con esa identificación en esta granja',
+        400 => _mensajeValidacion(e.cuerpo),
         _ => 'No se pudo guardar la ficha',
       };
     } on PostgrestException catch (e) {
@@ -184,6 +185,15 @@ class Fichas {
     } on Exception {
       return 'No se pudo conectar. Revisa tu internet';
     }
+  }
+
+  String _mensajeValidacion(String cuerpo) {
+    try {
+      final datos = jsonDecode(cuerpo);
+      if (datos is Map && datos['error'] is String) return datos['error'] as String;
+      if (datos is String) return datos;
+    } on FormatException { /* Respuesta sin JSON. */ }
+    return 'Revisá los datos de la ficha antes de guardar';
   }
 }
 

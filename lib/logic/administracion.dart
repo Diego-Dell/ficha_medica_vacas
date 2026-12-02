@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'sesion.dart';
 
 /// Las operaciones administrativas viajan a Render con la sesión de Supabase.
 class Administracion {
@@ -98,6 +99,7 @@ class Administracion {
       'nombre': nombre.trim(),
       'activa': activa,
     });
+    if (id == Sesion.instance.id) await Sesion.instance.actualizarNombre();
   }
 
   Future<void> cambiarAcceso(String vinculacionId, bool activa) async {

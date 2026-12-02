@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../logic/granjas.dart';
 import '../../logic/sesion.dart';
+import '../../logic/sincronizacion.dart';
 import '../administrador/administracion_screen.dart';
 import '../../widgets/vetlink.dart';
 import '../../patrones/factory/inicio_por_rol.dart';
@@ -140,24 +141,32 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => _enviando = false);
   }
 
-  Future<void> _entrar() async {
+  Future<void> _continuarSesion() async {
+    if (_enviando || !Sesion.instance.iniciada) return;
+    setState(() => _enviando = true);
+    await _entrar(reanudar: true);
+    if (mounted) setState(() => _enviando = false);
+  }
+
+  Future<void> _entrar({bool reanudar = false}) async {
     try {
+      await Sesion.instance.actualizarNombre(soloCopia: reanudar);
       // 1. El administrador técnico no necesita pertenecer a una granja.
-      final administrador = await Granjas.instance.esAdministrador();
+      final administrador = await Granjas.instance.esAdministrador(soloCopia: reanudar);
       if (!mounted) return;
       if (administrador) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => const AdministracionScreen()));
         return;
       }
 
-      final errorDocumento = await Granjas.instance.subirDocumentosPendientes();
-      if (errorDocumento != null && mounted) avisar(context, errorDocumento);
-
-      // 2. Pregunta por las invitaciones pendientes de la cuenta.
-      await _atenderInvitaciones();
+      if (!reanudar) {
+        final errorDocumento = await Granjas.instance.subirDocumentosPendientes();
+        if (errorDocumento != null && mounted) avisar(context, errorDocumento);
+        await _atenderInvitaciones();
+      }
 
       // 3. Busca las granjas de la cuenta.
-      final vinculos = await Granjas.instance.misVinculos();
+      final vinculos = await Granjas.instance.misVinculos(soloCopia: reanudar);
       if (!mounted) return;
 
       // 4. Avisa si la cuenta todavía no tiene granjas.
@@ -173,6 +182,8 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       InicioPorRol.entrar(context, confirmados.firstOrNull ?? vinculos.first);
+    } on SinDatosDescargados catch (e) {
+      if (mounted) avisar(context, e.toString());
     } on Exception {
       if (mounted) avisar(context, 'No se pudieron cargar tus granjas. Intenta de nuevo');
     }
@@ -316,6 +327,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         texto: _enviando ? 'Ingresando...' : 'Iniciar sesión',
                         alPresionar: _enviando ? null : _ingresar,
                       ),
+                      if (Sesion.instance.iniciada)
+                        BotonSecundario(
+                          texto: 'Continuar con mi sesión',
+                          alPresionar: _enviando ? null : _continuarSesion,
+                        ),
                       BotonSecundario(
                         texto: 'Registrar granja y cuenta',
                         alPresionar: () =>

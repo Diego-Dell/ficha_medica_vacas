@@ -2,14 +2,9 @@ import '../models/animal.dart';
 
 // 1. Reglas de entrada comunes a toda la app: devuelven null si el dato es válido o el mensaje para mostrar.
 
-// 2. Contraseña: 8 a 72 caracteres, con letras y números, sin espacios al borde, sin claves comunes ni secuencias.
+// 2. Contraseña: 8 a 72 caracteres, con letras y números, sin espacios al borde.
 const largoMinimoContrasena = 8;
-const reglaContrasena = 'Al menos 8 caracteres, con letras y números. Evitá secuencias como 1234 o abcd.';
-
-const _clavesComunes = [
-  'password', 'passw0rd', 'contrasena', 'contraseña', 'qwerty', 'asdfgh', 'zxcvbn',
-  'vetlink', 'admin', 'iloveyou', 'welcome', 'letmein', 'monkey', 'dragon',
-];
+const reglaContrasena = 'Al menos 8 caracteres, con letras y números.';
 
 String? validarContrasena(String? valor) {
   final clave = valor ?? '';
@@ -19,26 +14,8 @@ String? validarContrasena(String? valor) {
   if (clave.length > 72) return 'Máximo 72 caracteres';
   if (!RegExp(r'\p{L}', unicode: true).hasMatch(clave)) return 'Incluí al menos una letra';
   if (!RegExp(r'\d').hasMatch(clave)) return 'Incluí al menos un número';
-  final minuscula = clave.toLowerCase();
-  if (_clavesComunes.any(minuscula.contains)) return 'Es una contraseña muy común; elegí otra';
-  if (tieneSecuencia(minuscula)) return 'Evitá secuencias como 1234, abcd o caracteres repetidos';
   return null;
 }
-
-// 2.1. Cuatro caracteres seguidos iguales, ascendentes o descendentes (aaaa, 1234, dcba).
-bool tieneSecuencia(String texto) {
-  final c = texto.codeUnits;
-  for (var i = 0; i + 3 < c.length; i++) {
-    final a = c[i], b = c[i + 1], d = c[i + 2], e = c[i + 3];
-    if (a == b && b == d && d == e) return true;
-    if (!_alfanumerico(a) || !_alfanumerico(b) || !_alfanumerico(d) || !_alfanumerico(e)) continue;
-    if (b - a == 1 && d - b == 1 && e - d == 1) return true;
-    if (a - b == 1 && b - d == 1 && d - e == 1) return true;
-  }
-  return false;
-}
-
-bool _alfanumerico(int c) => (c >= 48 && c <= 57) || (c >= 97 && c <= 122);
 
 // 3. Nombre de una persona: letras con tildes, espacios, apóstrofes y guiones; nada sin letras.
 final _nombrePersona = RegExp(r"^[\p{L}\p{M}]+(?:[ '’\-][\p{L}\p{M}]+)*$", unicode: true);
@@ -112,6 +89,10 @@ DateTime primerDiaDelAnimal(Animal? animal, DateTime porDefecto) {
   final nacio = DateTime(nacimiento.year, nacimiento.month, nacimiento.day);
   return nacio.isAfter(porDefecto) ? nacio : porDefecto;
 }
+
+// Cambiar de animal también puede cambiar el intervalo del calendario.
+DateTime fechaDentroDeRango(DateTime fecha, DateTime minima, DateTime maxima) =>
+    fecha.isBefore(minima) ? minima : fecha.isAfter(maxima) ? maxima : fecha;
 
 // 9. Fecha de calendario real: rechaza 31/02/2025 en vez de convertirla en 03/03/2025.
 DateTime? fechaExacta(int anio, int mes, int dia) {

@@ -22,13 +22,10 @@ void main() {
       expect(validarContrasena(null), 'Ingresá una contraseña');
     });
 
-    test('Rechaza claves comunes y secuencias', () {
-      expect(validarContrasena('Password1'), contains('común'));
-      expect(validarContrasena('vetlink2026'), contains('común'));
-      expect(validarContrasena('Vaca12345'), contains('secuencias'));
-      expect(validarContrasena('abcd9xyz'), contains('secuencias'));
-      expect(validarContrasena('Lucer4321x'), contains('secuencias'));
-      expect(validarContrasena('Vacaaaa7'), contains('secuencias'));
+    test('La regla visible acepta letras y números sin prohibiciones ocultas', () {
+      for (final clave in ['Granja1234', 'VetLink2026', 'Vaca12345', 'abcd9xyz', 'Lucer4321x', 'Vacaaaa7']) {
+        expect(validarContrasena(clave), isNull, reason: clave);
+      }
     });
   });
 

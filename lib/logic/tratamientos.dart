@@ -12,6 +12,7 @@ import '../models/tratamiento.dart';
 import 'dosis.dart';
 import 'granjas.dart';
 import 'sincronizacion.dart';
+import 'validaciones.dart';
 
 // Singleton + Facade. Supabase provee la sesión; los datos viajan únicamente
 // por la API HTTP, que es quien aplica las reglas en PostgreSQL.
@@ -343,6 +344,8 @@ class Tratamientos {
       return 'Elegí un control pendiente del mismo animal';
     }
     if (resultado.trim().isEmpty || resultado.trim().length > 1000) return 'Ingresá un resultado de hasta 1000 caracteres';
+    final fechaInvalida = validarFechaDelAnimal(animal, fecha, que: 'La fecha de realización');
+    if (fechaInvalida != null) return fechaInvalida;
     if (fecha.isAfter(DateTime.now())) {
       return 'La realización no puede estar en el futuro';
     }
@@ -384,7 +387,7 @@ class Tratamientos {
       final respuesta = await http.Response.fromStream(
         await _clienteHttp.send(pedido).timeout(const Duration(seconds: 60)),
       );
-      if (respuesta.statusCode >= 500) throw http.ClientException('El servidor no está disponible. El registro se conserva para reintentar.');
+      if (respuesta.statusCode >= 500) throw const ServidorNoDisponible();
       if (respuesta.statusCode < 200 || respuesta.statusCode >= 300) {
         throw FalloTratamientos(_mensajeRespuesta(respuesta));
       }

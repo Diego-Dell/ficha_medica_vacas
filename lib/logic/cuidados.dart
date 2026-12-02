@@ -167,7 +167,7 @@ class Cuidados {
       final respuesta = await http.Response.fromStream(
         await _cliente.send(pedido).timeout(const Duration(seconds: 60)),
       );
-      if (respuesta.statusCode >= 500) throw http.ClientException('El servidor no está disponible. El registro se conserva para reintentar.');
+      if (respuesta.statusCode >= 500) throw const ServidorNoDisponible();
       if (respuesta.statusCode >= 400) {
         if (respuesta.statusCode == 401) {
           throw const ErrorCuidados(

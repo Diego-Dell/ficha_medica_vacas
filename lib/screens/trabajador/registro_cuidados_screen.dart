@@ -37,7 +37,7 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
     final hoy = DateTime.now();
     final dia = await showDatePicker(
       context: context,
-      initialDate: _fecha,
+      initialDate: fechaDentroDeRango(_fecha, primerDiaDelAnimal(_animal, DateTime(hoy.year - 2)), hoy),
       firstDate: primerDiaDelAnimal(_animal, DateTime(hoy.year - 2)),
       lastDate: hoy,
     );
@@ -114,7 +114,10 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
           children: [
             SelectorAnimal(
               inicial: widget.animal,
-              alElegir: (animal) => setState(() => _animal = animal),
+              alElegir: (animal) => setState(() {
+                _animal = animal;
+                _fecha = fechaDentroDeRango(_fecha, primerDiaDelAnimal(animal, DateTime(DateTime.now().year - 2)), DateTime.now());
+              }),
             ),
             CampoEtiquetado(
               etiqueta: 'Fecha y hora *',
@@ -203,6 +206,7 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
     if (animal.id == _animal?.id) return;
     setState(() {
       _animal = animal;
+      _fecha = fechaDentroDeRango(_fecha, primerDiaDelAnimal(animal, DateTime(DateTime.now().year - 2)), DateTime.now());
       _indicacion = null;
       _indicaciones = Cuidados.instance.indicacionesDe(animal);
     });
@@ -218,7 +222,7 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
     final hoy = DateTime.now();
     final dia = await showDatePicker(
       context: context,
-      initialDate: _fecha,
+      initialDate: fechaDentroDeRango(_fecha, primerDiaDelAnimal(_animal, DateTime(hoy.year - 2)), hoy),
       firstDate: primerDiaDelAnimal(_animal, DateTime(hoy.year - 2)),
       lastDate: hoy,
     );

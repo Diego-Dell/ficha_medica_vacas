@@ -58,14 +58,14 @@ class Granjas {
       Sesion.instance.id != null && _cuentaAdministradora == Sesion.instance.id;
 
   // 2.1. RF-07: rol, granjas y equipo quedan copiados en el celular para entrar sin conexión.
-  Future<List<Map<String, dynamic>>> _filas(String clave, Future<dynamic> Function() consulta) async =>
-      (await Sincronizacion.instance.leer('granjas/$clave', consulta) as List)
+  Future<List<Map<String, dynamic>>> _filas(String clave, Future<dynamic> Function() consulta, {bool soloCopia = false}) async =>
+      (await Sincronizacion.instance.leer('granjas/$clave', consulta, soloCopia: soloCopia) as List)
           .map((fila) => Map<String, dynamic>.from(fila as Map))
           .toList();
 
-  Future<bool> esAdministrador() async {
+  Future<bool> esAdministrador({bool soloCopia = false}) async {
     final administrador =
-        await Sincronizacion.instance.leer('granjas/administrador', () => _db.rpc('es_administrador')) == true;
+        await Sincronizacion.instance.leer('granjas/administrador', () => _db.rpc('es_administrador'), soloCopia: soloCopia) == true;
     _cuentaAdministradora = administrador ? Sesion.instance.id : null;
     return administrador;
   }
@@ -77,12 +77,12 @@ class Granjas {
   }
 
   /// 4. Trae las granjas de la cuenta actual con su rol en cada una.
-  Future<List<Vinculo>> misVinculos() async {
+  Future<List<Vinculo>> misVinculos({bool soloCopia = false}) async {
     final filas = await _filas('vinculos', () => _db
         .from('vinculaciones')
         .select('rol, granjas(*)')
         .eq('cuenta_id', Sesion.instance.id ?? '')
-        .eq('activa', true));
+        .eq('activa', true), soloCopia: soloCopia);
     return [
       for (final fila in filas)
         (
