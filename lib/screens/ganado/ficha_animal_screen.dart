@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../logic/fichas.dart';
+import '../../logic/clinica.dart';
+import '../../logic/consulta_ganado.dart';
 import '../../logic/granjas.dart';
 import '../../models/animal.dart';
 import '../../models/miembro.dart';
 import '../../widgets/vetlink.dart';
 import '../../widgets/historial_cuidados.dart';
 import '../../widgets/historial_tratamientos.dart';
-import '../inicio_por_rol.dart';
+import '../../patrones/factory/inicio_por_rol.dart';
 import 'dar_de_baja_screen.dart';
 import '../../widgets/historial_clinico.dart';
 import 'editar_ficha_screen.dart';
@@ -24,6 +26,13 @@ class FichaAnimalScreen extends StatefulWidget {
 
 class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
   late Animal _animal = widget.animal;
+  late Future<ValoracionAnimal> _valoracion = _cargarValoracion();
+
+  Future<ValoracionAnimal> _cargarValoracion() async {
+    final eventos = await Clinica.instance.valoracionesDeAnimales([_animal]);
+    return valoracionesPorAnimal([_animal], eventos)[_animal.id] ??
+        const ValoracionAnimal();
+  }
 
   // Historial clínico y aplicaciones registradas para el animal.
   List<Widget> _registros(Animal animal) => [
@@ -38,7 +47,12 @@ class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
     if (cambio != true || !mounted) return;
     try {
       final actual = await Fichas.instance.porId(_animal.id);
-      if (mounted) setState(() => _animal = actual);
+      if (mounted) {
+        setState(() {
+          _animal = actual;
+          _valoracion = _cargarValoracion();
+        });
+      }
     } on Exception {
       if (mounted) avisar(context, 'No se pudo actualizar la ficha');
     }
@@ -50,7 +64,7 @@ class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
     final a = _animal;
     final rol = Granjas.instance.rol;
     final puedeEditar = !a.deBaja;
-    final puedeDarDeBaja = !a.deBaja && rol == RolMiembro.dueno;
+    final puedeDarDeBaja = !a.deBaja && (Granjas.instance.sesionAdministradora || rol == RolMiembro.dueno);
 
     Widget dato(String etiqueta, String valor) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
@@ -98,7 +112,7 @@ class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
           Row(
             children: [
               if (puedeEditar)
-                Expanded(child: BotonSecundario(texto: rol == RolMiembro.veterinario ? 'Editar etapa' : 'Editar ficha', alPresionar: () => _abrir(EditarFichaScreen(animal: a)))),
+                Expanded(child: BotonSecundario(texto: !Granjas.instance.sesionAdministradora && rol == RolMiembro.veterinario ? 'Editar etapa' : 'Editar ficha', alPresionar: () => _abrir(EditarFichaScreen(animal: a)))),
               if (puedeEditar && puedeDarDeBaja) const SizedBox(width: 12),
               if (puedeDarDeBaja)
                 Expanded(
@@ -133,6 +147,40 @@ class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
               ],
             ],
           ),
+        ),
+        const SizedBox(height: 16),
+        FutureBuilder<ValoracionAnimal>(
+          future: _valoracion,
+          builder: (context, estado) {
+            if (estado.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (estado.hasError) {
+              return TextButton(
+                onPressed: () => setState(() => _valoracion = _cargarValoracion()),
+                child: const Text('No se pudo cargar la valoración. Reintentar'),
+              );
+            }
+            final valoracion = estado.data!;
+            return Tarjeta(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Valoración reproductiva', style: tema.titleMedium),
+                  dato('Aptitud', valoracion.aptitudTexto),
+                  dato('Fecha de aptitud', valoracion.aptitud == null
+                      ? 'Sin valorar' : fechaCorta(valoracion.aptitud!.fecha)),
+                  dato('Preñez', valoracion.prenezTexto),
+                  dato('Fecha de preñez', valoracion.prenez == null
+                      ? 'Sin valorar' : fechaCorta(valoracion.prenez!.fecha)),
+                  TextButton(
+                    onPressed: () => setState(() => _valoracion = _cargarValoracion()),
+                    child: const Text('Actualizar valoración'),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 16),
         ..._registros(a),

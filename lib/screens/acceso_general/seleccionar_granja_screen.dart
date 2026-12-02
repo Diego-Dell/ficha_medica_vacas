@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../logic/granjas.dart';
 import '../../widgets/pantalla.dart';
 import '../../widgets/vetlink.dart';
-import '../inicio_por_rol.dart';
+import '../../patrones/factory/inicio_por_rol.dart';
 
 class SeleccionarGranjaScreen extends StatefulWidget {
   const SeleccionarGranjaScreen({super.key, this.vinculos});

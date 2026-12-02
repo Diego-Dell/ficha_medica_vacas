@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../logic/granjas.dart';
-import '../screens/inicio_por_rol.dart';
+import '../patrones/factory/inicio_por_rol.dart';
 import 'vetlink.dart';
 
 // 1. Hoja inferior "Cambiar de granja": lista las granjas de la cuenta.

@@ -19,12 +19,30 @@ class RegistroClinico {
         aptitud = datos['aptitud'] as String?,
         prenez = datos['prenez'] as String?,
         proximoControl = datos['proximoControl'] as String?,
-        partoProbable = datos['partoProbable'] as String?;
+        partoProbable = datos['partoProbable'] as String?,
+        version = (datos['version'] as num?)?.toInt(),
+        sinSincronizar = datos['sinSincronizar'] == true;
 
   final String id, animalId, autorId, tipo, detalle;
   final DateTime fecha;
   final bool reproductivo, anulado;
   final String? aptitud, prenez, proximoControl, partoProbable;
+  // RF-07: versión vista; la API rechaza la corrección si cambió mientras tanto.
+  final int? version;
+  // RF-07: guardado en el celular y todavía no enviado; no se corrige hasta sincronizar.
+  final bool sinSincronizar;
+
+  // El formulario guarda signos, diagnóstico e indicaciones en el mismo detalle.
+  String? get diagnostico {
+    final inicio = RegExp(r'^[ \t]*Diagn[oó]stico[ \t]*:', multiLine: true, caseSensitive: false)
+        .firstMatch(detalle);
+    if (inicio == null) return null;
+    final resto = detalle.substring(inicio.end);
+    final siguiente = RegExp(r'^[ \t]*(?:Indicaciones|Signos observados)[ \t]*:', multiLine: true, caseSensitive: false)
+        .firstMatch(resto);
+    final texto = resto.substring(0, siguiente?.start).trim();
+    return texto.isEmpty ? null : texto;
+  }
 
   String get titulo => reproductivo
       ? {'Valoracion': 'Valoración reproductiva', 'Parto': 'Parto', 'Perdida': 'Pérdida'}[tipo] ?? tipo

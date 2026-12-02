@@ -27,8 +27,8 @@ class _EditarFichaScreenState extends State<EditarFichaScreen> {
   DateTime? _nacimiento;
   bool _estimado = false;
   bool _enviando = false;
-  bool get _soloEtapa => _animal != null && Granjas.instance.rol == RolMiembro.veterinario;
-  bool get _puedeCambiarEtapa => _animal == null || Granjas.instance.rol != RolMiembro.trabajador;
+  bool get _soloEtapa => _animal != null && !Granjas.instance.sesionAdministradora && Granjas.instance.rol == RolMiembro.veterinario;
+  bool get _puedeCambiarEtapa => Granjas.instance.sesionAdministradora || _animal == null || Granjas.instance.rol != RolMiembro.trabajador;
 
   @override
   void initState() {
@@ -118,13 +118,14 @@ class _EditarFichaScreenState extends State<EditarFichaScreen> {
                   controller: _arete,
                   decoration: decoracionCampo(),
                   textCapitalization: TextCapitalization.characters,
-                  validator: requerido,
+                  validator: textoEntre(1, 30),
                 ),
               ),
               CampoEtiquetado(
                 etiqueta: 'Nombre',
                 child: TextFormField(
                   controller: _nombre,
+                  validator: textoOpcional(60),
                   decoration: decoracionCampo(),
                   textCapitalization: TextCapitalization.words,
                 ),
@@ -133,6 +134,7 @@ class _EditarFichaScreenState extends State<EditarFichaScreen> {
                 etiqueta: 'Raza',
                 child: TextFormField(
                   controller: _raza,
+                  validator: textoOpcional(60),
                   decoration: decoracionCampo(),
                   textCapitalization: TextCapitalization.words,
                 ),

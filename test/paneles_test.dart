@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ficha_medica_vacas/models/miembro.dart';
-import 'package:ficha_medica_vacas/screens/administrador/administracion_screen.dart';
 import 'package:ficha_medica_vacas/screens/dueno_granja/mi_granja_screen.dart';
 import 'package:ficha_medica_vacas/screens/trabajador/cuidados_hoy_screen.dart';
 import 'package:ficha_medica_vacas/screens/veterinario/seguimiento_veterinario_screen.dart';
@@ -52,15 +51,39 @@ void main() {
             rol == RolMiembro.trabajador;
         expect(tarjeta.alPresionar, disponible ? isNotNull : isNull, reason: tarjeta.titulo);
       }
-      // 2. Una sola forma de llegar a cada sección: la barra inferior.
-      for (final pestana in ['Inicio', 'Ganado', 'Perfil']) {
+      // 2. Barra inferior del diseño: Reportes visible solo para dueño y veterinario.
+      for (final pestana in ['Inicio', 'Ganado', 'Avisos', 'Perfil']) {
         expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(pestana)), findsOneWidget);
       }
+      expect(
+        find.descendant(of: find.byType(NavigationBar), matching: find.text('Reportes')),
+        rol == RolMiembro.veterinario ? findsOneWidget : findsNothing,
+      );
       await tester.tap(find.text('Perfil'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cerrar sesión'));
       await tester.pumpAndSettle();
       expect(salio, isTrue);
+    }
+  });
+
+  testWidgets('La casa vuelve de Perfil al inicio de cada rol de granja', (tester) async {
+    for (final (rol, panel) in <(RolMiembro, Widget)>[
+      (RolMiembro.dueno, const MiGranjaScreen()),
+      (RolMiembro.veterinario, const SeguimientoVeterinarioScreen(granja: 'Los Pinos')),
+      (RolMiembro.trabajador, const CuidadosHoyScreen(granja: 'Los Pinos')),
+    ]) {
+      entrarALosPinos(rol: rol);
+      simularDatos(tablasEquipo);
+      await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: panel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Perfil').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(NavigationDestination).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Hola'), findsOneWidget);
+      expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 0);
     }
   });
 
@@ -76,7 +99,6 @@ void main() {
         const SeguimientoVeterinarioScreen(granja: 'Los Pinos'),
         const CuidadosHoyScreen(granja: 'Los Pinos'),
         const MiGranjaScreen(),
-        const AdministracionScreen(),
       ]) {
         await tester.pumpWidget(MaterialApp(home: pantalla));
         await tester.pumpAndSettle();

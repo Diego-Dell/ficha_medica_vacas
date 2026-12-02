@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../logic/cuidados.dart';
+import '../logic/sincronizacion.dart';
 import '../models/animal.dart';
 import 'vetlink.dart';
 
@@ -32,27 +33,26 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
 
   // 2. Corrección: pide los datos nuevos y el motivo; la base guarda el dato anterior.
   Future<void> _corregirAplicacion(AplicacionCuidado a) async {
-    final dosis = TextEditingController(text: '${a.dosis}');
-    final unidad = TextEditingController(text: a.unidad);
     final observacion = TextEditingController(text: a.observacion ?? '');
     final motivo = TextEditingController();
     final guardar = await _dialogo('Corregir aplicación', [
-      _campo('Dosis', dosis, numerico: true),
-      _campo('Unidad', unidad),
+      Text('Dosis registrada: ${a.dosis} ${a.unidad}'),
       _campo('Observación', observacion),
       _campo('Motivo de la corrección *', motivo),
     ]);
     if (guardar != true || !mounted) return;
     try {
-      await Cuidados.instance.corregirAplicacion(
+      final estado = await Cuidados.instance.corregirAplicacion(
         aplicacion: a,
-        dosis: double.tryParse(dosis.text.replaceAll(',', '.')) ?? 0,
-        unidad: unidad.text,
+        dosis: a.dosis,
+        unidad: a.unidad,
         observacion: observacion.text,
         motivo: motivo.text,
       );
       if (!mounted) return;
-      avisar(context, 'Corrección guardada; se conserva el dato anterior');
+      avisar(context, estado == EstadoRegistro.sincronizado
+          ? 'Corrección guardada; se conserva el dato anterior'
+          : 'Corrección guardada en el dispositivo; se enviará al recuperar la conexión');
       _recargar();
     } on ErrorCuidados catch (e) {
       if (mounted) avisar(context, e.mensaje);
@@ -70,14 +70,16 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
     ]);
     if (guardar != true || !mounted) return;
     try {
-      await Cuidados.instance.corregirObservacion(
+      final estado = await Cuidados.instance.corregirObservacion(
         observacion: o,
         observado: observado.text,
         cuidado: cuidado.text,
         motivo: motivo.text,
       );
       if (!mounted) return;
-      avisar(context, 'Corrección guardada; se conserva el dato anterior');
+      avisar(context, estado == EstadoRegistro.sincronizado
+          ? 'Corrección guardada; se conserva el dato anterior'
+          : 'Corrección guardada en el dispositivo; se enviará al recuperar la conexión');
       _recargar();
     } on ErrorCuidados catch (e) {
       if (mounted) avisar(context, e.mensaje);
@@ -96,16 +98,16 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
         ),
       );
 
-  Widget _campo(String etiqueta, TextEditingController control, {bool numerico = false}) => CampoEtiquetado(
+  Widget _campo(String etiqueta, TextEditingController control) => CampoEtiquetado(
         etiqueta: etiqueta,
         child: TextField(
           controller: control,
           decoration: decoracionCampo(),
-          keyboardType: numerico ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
         ),
       );
 
-  Widget _fila({required String icono, required String titulo, required List<String> detalles, required VoidCallback alCorregir}) =>
+  Widget _fila({required String icono, required String titulo, required List<String> detalles, required VoidCallback alCorregir,
+          bool sinSincronizar = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Tarjeta(
@@ -122,7 +124,11 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
                   ],
                 ),
               ),
-              TextButton(onPressed: alCorregir, child: const Text('Corregir')),
+              // RF-07: lo que sigue en el celular se corrige después de sincronizar.
+              if (sinSincronizar)
+                const ChipEstado('En el dispositivo', tipo: TipoChip.advertencia)
+              else
+                TextButton(onPressed: alCorregir, child: const Text('Corregir')),
             ],
           ),
         ),
@@ -154,6 +160,7 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
                     titulo: '${a.dosis} ${a.unidad}',
                     detalles: [fechaCorta(a.fecha.toLocal()), if (a.observacion?.isNotEmpty == true) a.observacion!],
                     alCorregir: () => _corregirAplicacion(a),
+                    sinSincronizar: a.sinSincronizar,
                   ),
               ],
               if (observaciones.isNotEmpty) ...[
@@ -166,6 +173,7 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
                     titulo: o.observado,
                     detalles: [fechaCorta(o.fecha.toLocal()), 'Cuidado: ${o.cuidado}'],
                     alCorregir: () => _corregirObservacion(o),
+                    sinSincronizar: o.sinSincronizar,
                   ),
               ],
             ],

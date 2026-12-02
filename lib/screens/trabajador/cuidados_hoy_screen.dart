@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../logic/cuidados.dart';
 import '../../logic/fichas.dart';
 import '../../models/animal.dart';
+import '../../widgets/avance_dosis.dart';
 import '../../widgets/panel_rol.dart';
 import '../../widgets/vetlink.dart';
 import 'registro_cuidados_screen.dart';
@@ -34,7 +35,11 @@ class _CuidadosHoyScreenState extends State<CuidadosHoyScreen> {
     );
   }
 
-  void _recargar() => setState(() => _pendientes = _cargar());
+  void _recargar() {
+    setState(() {
+      _pendientes = _cargar();
+    });
+  }
 
   Future<void> _abrir(Widget pantalla) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => pantalla));
@@ -48,8 +53,9 @@ class _CuidadosHoyScreenState extends State<CuidadosHoyScreen> {
     rol: 'Trabajador',
     granja: widget.granja,
     alCerrarSesion: widget.alCerrarSesion,
+    alVolverAlInicio: _recargar,
     children: [
-      const TituloGrupo('Cuidados de hoy'),
+      const TituloGrupo('Gestión de cuidados diarios'),
       FutureBuilder<({List<Animal> animales, List<Indicacion> indicaciones})>(
         future: _pendientes,
         builder: (context, estado) {
@@ -61,7 +67,7 @@ class _CuidadosHoyScreenState extends State<CuidadosHoyScreen> {
               ),
             );
           }
-          if (!estado.hasData) {
+          if (estado.connectionState == ConnectionState.waiting || !estado.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final datos = estado.data!;
@@ -73,14 +79,15 @@ class _CuidadosHoyScreenState extends State<CuidadosHoyScreen> {
           }
           return Column(
             children: [
+              // Cada indicación muestra cuántas aplicaciones lleva y cuántas faltan.
               for (final indicacion in datos.indicaciones.take(5))
-                OpcionPanel(
-                  titulo: indicacion.nombre,
+                TarjetaAvance(
+                  indicacion: indicacion,
                   detalle:
                       '${datos.animales.firstWhere((a) => a.id == indicacion.animalId).titulo} · ${indicacion.tipo}',
-                  icono: indicacion.esTratamiento ? 'medicamento' : 'vacuna',
                   alPresionar: () => _abrir(
                     AplicacionScreen(
+                      indicacionId: indicacion.id,
                       animal: datos.animales.firstWhere(
                         (a) => a.id == indicacion.animalId,
                       ),

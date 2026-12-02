@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../logic/cuidados.dart';
+import '../../logic/dosis.dart';
 import '../../logic/granjas.dart';
 import '../../logic/sesion.dart';
 import '../../models/animal.dart';
@@ -72,7 +73,7 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
     }
     setState(() => _guardando = true);
     try {
-      await Cuidados.instance.registrarObservacion(
+      final estado = await Cuidados.instance.registrarObservacion(
         animal: _animal!,
         cuentaId: cuentaId,
         fecha: _fecha,
@@ -82,7 +83,7 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
       if (!mounted) {
         return;
       }
-      await mostrarRegistroGuardado(context);
+      await mostrarRegistroGuardado(context, estado: estado);
       if (mounted) {
         Navigator.pop(context, true);
       }
@@ -127,7 +128,7 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
                 maxLines: 4,
                 maxLength: 1000,
                 decoration: decoracionCampo(pista: '¿Qué viste en el animal?'),
-                validator: requerido,
+                validator: textoEntre(3, 1000),
               ),
             ),
             CampoEtiquetado(
@@ -138,7 +139,7 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
                 maxLines: 4,
                 maxLength: 1000,
                 decoration: decoracionCampo(pista: '¿Qué hiciste?'),
-                validator: requerido,
+                validator: textoEntre(3, 1000),
               ),
             ),
             const AvisoVetLink(
@@ -158,7 +159,8 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
 
 /// Aplicación real de una indicación previamente creada para el mismo animal.
 class AplicacionScreen extends StatefulWidget {
-  const AplicacionScreen({super.key, this.animal});
+  const AplicacionScreen({super.key, this.animal, this.indicacionId});
+  final String? indicacionId;
   final Animal? animal;
 
   @override
@@ -167,8 +169,6 @@ class AplicacionScreen extends StatefulWidget {
 
 class _AplicacionScreenState extends State<AplicacionScreen> {
   final _form = GlobalKey<FormState>();
-  final _dosis = TextEditingController();
-  final _unidad = TextEditingController();
   final _observacion = TextEditingController();
   late Animal? _animal = widget.animal;
   Future<List<Indicacion>>? _indicaciones;
@@ -180,33 +180,37 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
   void initState() {
     super.initState();
     if (_animal != null) {
-      _indicaciones = Cuidados.instance.indicacionesDe(_animal!);
+      _indicaciones = _cargarInicial(_animal!);
     }
   }
 
   @override
   void dispose() {
-    _dosis.dispose();
-    _unidad.dispose();
     _observacion.dispose();
     super.dispose();
   }
 
+  Future<List<Indicacion>> _cargarInicial(Animal animal) async {
+    final opciones = await Cuidados.instance.indicacionesDe(animal);
+    if (mounted && _animal?.id == animal.id && widget.indicacionId != null) {
+      final seleccion = opciones.where((i) => i.id == widget.indicacionId).firstOrNull;
+      if (seleccion != null) _elegirIndicacion(seleccion);
+    }
+    return opciones;
+  }
+
   void _elegirAnimal(Animal animal) {
+    if (animal.id == _animal?.id) return;
     setState(() {
       _animal = animal;
       _indicacion = null;
       _indicaciones = Cuidados.instance.indicacionesDe(animal);
-      _dosis.clear();
-      _unidad.clear();
     });
   }
 
   void _elegirIndicacion(Indicacion? indicacion) {
     setState(() {
       _indicacion = indicacion;
-      _dosis.text = indicacion?.dosis?.toString() ?? '';
-      _unidad.text = indicacion?.unidad ?? '';
     });
   }
 
@@ -244,29 +248,29 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
       return;
     }
     final cuentaId = Sesion.instance.id;
-    final dosis = double.tryParse(_dosis.text.trim().replaceAll(',', '.'));
+    final dosis = _indicacion?.dosis;
     if (cuentaId == null ||
         _animal == null ||
         _indicacion == null ||
-        dosis == null) {
+        dosis == null || !_indicacion!.tieneDosis) {
       avisar(context, 'Completá la indicación y la dosis.');
       return;
     }
     setState(() => _guardando = true);
     try {
-      await Cuidados.instance.registrarAplicacion(
+      final estado = await Cuidados.instance.registrarAplicacion(
         animal: _animal!,
         indicacion: _indicacion!,
         cuentaId: cuentaId,
         fecha: _fecha,
         dosis: dosis,
-        unidad: _unidad.text,
+        unidad: _indicacion!.unidad!,
         observacion: _observacion.text,
       );
       if (!mounted) {
         return;
       }
-      await mostrarRegistroGuardado(context);
+      await mostrarRegistroGuardado(context, estado: estado);
       if (mounted) {
         Navigator.pop(context, true);
       }
@@ -283,7 +287,7 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
 
   @override
   Widget build(BuildContext context) => PantallaVetLink(
-    titulo: 'Aplicación',
+    titulo: _indicacion?.nombre ?? 'Aplicación',
     subtitulo: 'Registrá la aplicación de una indicación.',
     encabezado: EncabezadoVetLink(
       granja: Granjas.instance.actual.nombre,
@@ -310,10 +314,14 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
                     advertencia: true,
                   );
                 }
-                if (!estado.hasData) {
+                if (estado.connectionState == ConnectionState.waiting || !estado.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final opciones = estado.data!;
+                if (widget.indicacionId != null && _animal?.id == widget.animal?.id &&
+                    opciones.every((i) => i.id != widget.indicacionId)) {
+                  return const AvisoVetLink(titulo: 'Este cuidado ya no está pendiente.');
+                }
                 if (opciones.isEmpty) {
                   return const AvisoVetLink(
                     titulo: 'No hay indicaciones vigentes para este animal.',
@@ -346,56 +354,17 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
                 );
               },
             ),
-            if (_indicacion != null && (_indicacion!.via != null || _indicacion!.retiro?.isNotEmpty == true))
-              AvisoVetLink(
-                titulo: 'Instrucciones veterinarias',
-                texto: [
-                  if (_indicacion!.via != null) 'Vía: ${_indicacion!.via}',
-                  if (_indicacion!.frecuencia != null) 'Frecuencia: ${_indicacion!.frecuencia}',
-                  if (_indicacion!.duracion != null) 'Duración: ${_indicacion!.duracion}',
-                  if (_indicacion!.retiro?.isNotEmpty == true) 'Retiro: ${_indicacion!.retiro}',
-                ].join('\n'),
-              ),
+            // Datos del tratamiento cargados por el veterinario; el trabajador no los modifica.
+            if (_indicacion != null) _DatosIndicacion(indicacion: _indicacion!),
             CampoEtiquetado(
               etiqueta: 'Fecha y hora de aplicación *',
               child: _CampoFecha(fecha: _fecha, alPresionar: _elegirFecha),
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: CampoEtiquetado(
-                    etiqueta: 'Dosis *',
-                    child: TextFormField(
-                      controller: _dosis,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: decoracionCampo(pista: '0.0'),
-                      validator: (texto) {
-                        final valor = double.tryParse(
-                          (texto ?? '').trim().replaceAll(',', '.'),
-                        );
-                        return valor == null || !valor.isFinite || valor <= 0
-                            ? 'Dosis positiva'
-                            : null;
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: CampoEtiquetado(
-                    etiqueta: 'Unidad *',
-                    child: TextFormField(
-                      controller: _unidad,
-                      maxLength: 30,
-                      decoration: decoracionCampo(pista: 'mL, mg…'),
-                      validator: requerido,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            if (_indicacion != null && !_indicacion!.tieneDosis)
+              const AvisoVetLink(
+                titulo: 'Falta la dosis o la unidad de la indicación.',
+                texto: 'El veterinario debe indicarla desde la ficha del animal (Indicar dosis) para poder aplicarla.',
+              ),
             CampoEtiquetado(
               etiqueta: 'Observaciones',
               child: TextFormField(
@@ -409,8 +378,12 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
               ),
             ),
             BotonPrincipal(
-              texto: _guardando ? 'Registrando…' : 'Registrar aplicación',
-              alPresionar: _guardando ? null : _guardar,
+              texto: _guardando
+                  ? 'Registrando…'
+                  : _indicacion?.total != null && !_indicacion!.completa
+                  ? 'Registrar aplicación ${_indicacion!.aplicadas + 1} de ${_indicacion!.total}'
+                  : 'Registrar aplicación',
+              alPresionar: _guardando || !(_indicacion?.tieneDosis ?? false) || (_indicacion?.completa ?? false) ? null : _guardar,
             ),
           ],
         ),
@@ -435,4 +408,70 @@ class _CampoFecha extends StatelessWidget {
       ),
     ),
   );
+}
+
+// Datos fijos de la indicación y contador de aplicaciones.
+class _DatosIndicacion extends StatelessWidget {
+  const _DatosIndicacion({required this.indicacion});
+  final Indicacion indicacion;
+
+  @override
+  Widget build(BuildContext context) {
+    final i = indicacion;
+    final tema = Theme.of(context).textTheme;
+    final total = i.total;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Tarjeta(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(i.nombre, style: tema.titleMedium)),
+                ChipEstado(i.contador, tipo: i.completa ? TipoChip.neutro : TipoChip.exito),
+              ],
+            ),
+            if (total != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: (i.aplicadas / total).clamp(0, 1).toDouble(),
+                  minHeight: 8,
+                  backgroundColor: colorVerdeSuave,
+                  color: colorVerde,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            for (final (etiqueta, valor) in [
+              ('Dosis', i.dosis == null ? null : '${numeroCorto(i.dosis!)} ${i.unidad ?? ''}'),
+              ('Vía', i.via),
+              ('Cada', i.frecuencia),
+              ('Duración', i.duracion),
+              ('Retiro', i.retiro),
+            ])
+              if (valor != null && valor.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      const Icono('candado', tam: 14, color: colorTextoSuave),
+                      const SizedBox(width: 6),
+                      Text('$etiqueta: ', style: tema.bodySmall),
+                      Expanded(child: Text(valor, style: tema.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+                    ],
+                  ),
+                ),
+            if (i.completa)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: AvisoVetLink(titulo: 'Esta indicación ya tiene todas sus aplicaciones.', advertencia: true),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

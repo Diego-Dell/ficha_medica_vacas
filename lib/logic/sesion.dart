@@ -7,10 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/granja.dart';
+import '../patrones/observer/avisos.dart';
 import 'fichas.dart';
 import 'clinica.dart';
 import 'tratamientos.dart';
 import 'granjas.dart';
+import 'notificaciones.dart';
+import 'segundo_plano.dart';
+import 'sincronizacion.dart';
 import 'documentos.dart';
 
 /// 1. Comparte una sola sesión en toda la app (Singleton) y esconde los detalles de Supabase Auth detrás de métodos simples (Facade).
@@ -83,6 +87,13 @@ class Sesion {
     Fichas.instance.conectar(Supabase.instance.client);
     Clinica.instance.conectar(Supabase.instance.client);
     Tratamientos.instance.conectar(Supabase.instance.client);
+    // RF-07: abre la base local y sincroniza pendientes al recuperar conexión.
+    unawaited(Sincronizacion.instance.iniciar(Supabase.instance.client));
+    // RF-07: también envía los pendientes con la app cerrada.
+    unawaited(programarSincronizacion());
+    unawaited(Notificaciones.instance.iniciar());
+    // Observer: los recordatorios se reprograman cada vez que cambian los avisos sanitarios.
+    Avisos.instance.suscribir(Notificaciones.instance);
 
     // 3.2. Escucha los enlaces con token_hash; el que abrió la app llega antes de escuchar, así que se pide aparte.
     final enlaces = AppLinks();

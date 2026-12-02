@@ -6,6 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/registro_clinico.dart';
+import '../models/animal.dart';
+import 'granjas.dart';
+import 'sincronizacion.dart';
 
 // 1. Una sola entrada para Clínica y Reproducción, siguiendo Fichas.
 class Clinica {
@@ -42,6 +45,7 @@ class Clinica {
       final estado = respuesta.statusCode;
       throw FalloClinica(estado == 401 ? 'Tu sesión venció. Volvé a iniciar sesión'
           : estado == 403 ? 'Tu rol no permite esta operación'
+          : estado == 409 ? 'El registro cambió mientras lo corregías. Actualizá los antecedentes y revisá la versión actual antes de volver a guardar'
           : estado == 400 ? 'La API rechazó los datos. Revisá los campos y que tu cuenta sea veterinaria de esta granja. Si elegiste Evolución, verificá que el backend esté actualizado.'
           : 'No se pudo completar la operación. Consultá los antecedentes antes de volver a guardar');
     }
@@ -52,7 +56,14 @@ class Clinica {
   Future<List<RegistroClinico>> antecedentes(String animalId, {required bool reproductivos}) async {
     try {
       final ruta = reproductivos ? '/eventosreproductivos' : '/fichasbovinas/${Uri.encodeComponent(animalId)}/atenciones';
-      final datos = await _pedir('GET', ruta) as List<dynamic>;
+      // RF-07: también se muestran los registros guardados en el celular que aún no se enviaron.
+      final datos = Sincronizacion.corregir(
+        Sincronizacion.mezclar(
+          await Sincronizacion.instance.leer('clinica$ruta', () => _pedir('GET', ruta)) as List<dynamic>,
+          await Sincronizacion.instance.sinEnviar({reproductivos ? 'Reproducción' : 'Clínica'}, animalId: animalId),
+        ),
+        await Sincronizacion.instance.correccionesSinEnviar({reproductivos ? 'Corrección reproductiva' : 'Corrección clínica'}),
+      );
       final registros = datos.map((d) => RegistroClinico.desdeApi(d as Map<String, dynamic>, reproductivo: reproductivos))
           .where((r) => r.animalId == animalId).toList();
       registros.sort((a, b) => b.fecha.compareTo(a.fecha));
@@ -64,13 +75,63 @@ class Clinica {
   Future<List<RegistroClinico>> atencionesDelAnimal(String animalId) =>
       antecedentes(animalId, reproductivos: false);
 
-  Future<String?> registrar({required bool reproductivo, required Map<String, dynamic> datos}) async {
+  /// Una consulta para todas las valoraciones de la granja seleccionada.
+  Future<List<RegistroClinico>> valoracionesDeAnimales(List<Animal> animales) async {
+    if (animales.isEmpty) return [];
+    final ids = animales.map((a) => a.id).toSet();
+    final datos = Sincronizacion.corregir(
+      Sincronizacion.mezclar(
+        await Sincronizacion.instance.leer('clinica/eventosreproductivos', () => _pedir('GET', '/eventosreproductivos')) as List<dynamic>,
+        await Sincronizacion.instance.sinEnviar({'Reproducción'}),
+      ),
+      await Sincronizacion.instance.correccionesSinEnviar({'Corrección reproductiva'}),
+    );
+    return datos
+        .map((d) => RegistroClinico.desdeApi(
+              d as Map<String, dynamic>, reproductivo: true))
+        .where((r) => ids.contains(r.animalId) && !r.anulado)
+        .toList();
+  }
+
+  // 4. RF-07: se guarda primero en el celular; sin conexión queda pendiente con su granja, animal y autor.
+  Future<String?> registrar({required bool reproductivo, required Map<String, dynamic> datos, String? animal}) async {
+    final ruta = reproductivo ? '/eventosreproductivos' : '/atencionesclinicas';
+    final autor = _autorPrueba?.call() ?? _cliente?.auth.currentUser?.id;
     try {
-      await _pedir('POST', reproductivo ? '/eventosreproductivos' : '/atencionesclinicas', datos);
+      await Sincronizacion.instance.guardar(
+        tipo: reproductivo ? 'Reproducción' : 'Clínica',
+        ruta: '/api$ruta',
+        cuerpo: {...datos, 'cuentaVeterinarioId': autor},
+        granjaId: Granjas.instance.seleccionada?.id ?? '',
+        animalId: '${datos['fichaBovinaId'] ?? ''}',
+        descripcion: '${reproductivo ? 'Evento reproductivo' : 'Atención clínica'}${animal == null ? '' : ' · $animal'}',
+        enviar: (cuerpo) => _pedir('POST', ruta, cuerpo),
+      );
       return null;
     } on FalloClinica catch (e) { return e.mensaje; }
     on TimeoutException { return 'La respuesta tardó demasiado. Revisá los antecedentes antes de volver a guardar'; }
     on Exception { return 'No se confirmó el guardado. Revisá tu conexión y los antecedentes antes de reintentar'; }
+  }
+
+  // 5. RF-07: la corrección también se guarda en el celular; al enviarla, la versión evita pisar cambios ajenos.
+  Future<String?> corregir(RegistroClinico registro, Map<String, dynamic> datos) async {
+    final ruta = '${registro.reproductivo ? '/eventosreproductivos' : '/atencionesclinicas'}/${registro.id}';
+    final autor = _autorPrueba?.call() ?? _cliente?.auth.currentUser?.id;
+    try {
+      await Sincronizacion.instance.guardar(
+        tipo: registro.reproductivo ? 'Corrección reproductiva' : 'Corrección clínica',
+        ruta: '/api$ruta',
+        metodo: 'PUT',
+        recursoId: registro.id,
+        cuerpo: {...datos, 'cuentaVeterinarioId': autor, if (registro.version != null) 'version': registro.version},
+        granjaId: Granjas.instance.seleccionada?.id ?? '',
+        animalId: registro.animalId,
+        descripcion: 'Corrección · ${registro.titulo}',
+        enviar: (cuerpo) => _pedir('PUT', ruta, cuerpo),
+      );
+      return null;
+    } on FalloClinica catch (e) { return e.mensaje; }
+    on Exception { return 'No se confirmó la corrección. Actualizá los antecedentes antes de reintentar'; }
   }
 }
 

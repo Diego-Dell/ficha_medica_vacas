@@ -57,6 +57,22 @@ ThemeData temaVetLink() {
 /// 2. Valida que un campo obligatorio tenga texto.
 String? requerido(String? valor) => (valor == null || valor.trim().isEmpty) ? 'Campo obligatorio' : null;
 
+// Validaciones de entrada comunes a todos los módulos (casos de uso).
+final _correo = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
+String? correoValido(String? valor) =>
+    requerido(valor) ?? (_correo.hasMatch(valor!.trim()) ? null : 'Ingresá un correo válido');
+
+String? Function(String?) textoEntre(int minimo, int maximo) => (valor) {
+  final texto = valor?.trim() ?? '';
+  if (texto.isEmpty) return 'Campo obligatorio';
+  if (texto.length < minimo) return 'Escribí al menos $minimo caracteres';
+  if (texto.length > maximo) return 'Máximo $maximo caracteres';
+  return null;
+};
+
+String? Function(String?) textoOpcional(int maximo) =>
+    (valor) => (valor?.trim().length ?? 0) > maximo ? 'Máximo $maximo caracteres' : null;
+
 /// 3. Muestra un mensaje y reemplaza el anterior.
 void avisar(BuildContext context, String mensaje) {
   ScaffoldMessenger.of(context)
@@ -258,7 +274,15 @@ class MarcoPantalla extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: Cabecera(titulo: titulo, detalle: detalle, alVolver: alVolver),
+                    child: Row(children: [
+                      Expanded(child: Cabecera(titulo: titulo, detalle: detalle, alVolver: alVolver)),
+                      if (menuLateral != null)
+                        Builder(builder: (context) => IconButton(
+                          tooltip: 'Cambiar de granja',
+                          icon: const Icon(Icons.menu),
+                          onPressed: () => Scaffold.of(context).openEndDrawer(),
+                        )),
+                    ]),
                   ),
                   Expanded(
                     child: SingleChildScrollView(
@@ -411,28 +435,29 @@ class ChipEstado extends StatelessWidget {
   }
 }
 
-/// 19. Mensaje en línea con ícono: información o advertencia.
+/// 19. Mensaje en línea con ícono: información, advertencia o peligro.
 class AvisoVetLink extends StatelessWidget {
-  const AvisoVetLink({super.key, required this.titulo, this.texto, this.advertencia = false});
+  const AvisoVetLink({super.key, required this.titulo, this.texto, this.advertencia = false, this.peligro = false});
 
   final String titulo;
   final String? texto;
-  final bool advertencia;
+  final bool advertencia, peligro;
 
   @override
   Widget build(BuildContext context) {
-    final tinta = advertencia ? colorAmbarTexto : colorVerde;
+    final tinta = peligro ? colorRojo : (advertencia ? colorAmbarTexto : colorVerde);
+    final fondo = peligro ? colorRojoFondo : (advertencia ? colorAmbarFondo : colorVerdeSuave);
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: advertencia ? colorAmbarFondo : colorVerdeSuave,
+        color: fondo,
         borderRadius: BorderRadius.circular(radioCampo),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icono(advertencia ? 'alerta' : 'info', color: tinta, tam: 20),
+          Icono((peligro || advertencia) ? 'alerta' : 'info', color: tinta, tam: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
