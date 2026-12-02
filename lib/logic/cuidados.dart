@@ -9,6 +9,7 @@ import '../models/animal.dart';
 import 'dosis.dart';
 import 'granjas.dart';
 import 'sincronizacion.dart';
+import 'validaciones.dart';
 
 class Indicacion {
   const Indicacion({
@@ -392,6 +393,8 @@ class Cuidados {
     if (indicacion.inicio != null && fecha.isBefore(DateUtils.dateOnly(indicacion.inicio!))) {
       throw const ErrorCuidados('La aplicación no puede ser anterior al inicio del tratamiento.');
     }
+    _comprobar(validarFechaDelAnimal(animal, fecha, que: 'La fecha de aplicación') ??
+        validarLargo(observacion, 1000, campo: 'La observación'));
     return _registrar('Aplicación', 'aplicaciones', animal, {
         'fichaBovinaId': animal.id,
         'cuentaTrabajadorId': cuentaId,
@@ -427,6 +430,9 @@ class Cuidados {
         'La fecha de observación no puede estar en el futuro.',
       );
     }
+    _comprobar(validarFechaDelAnimal(animal, fecha, que: 'La fecha de observación') ??
+        validarLargo(observado, 1000, campo: 'Lo observado') ??
+        validarLargo(cuidado, 1000, campo: 'El cuidado realizado'));
     return _registrar('Observación', 'observacionescuidados', animal, {
         'fichaBovinaId': animal.id,
         'cuentaTrabajadorId': cuentaId,
@@ -467,6 +473,8 @@ class Cuidados {
     if (motivo.trim().length < 3) {
       throw const ErrorCuidados('Indicá el motivo de la corrección.');
     }
+    _comprobar(validarLargo(observacion, 1000, campo: 'La observación') ??
+        validarLargo(motivo, 500, campo: 'El motivo'));
     return _corregirLocal('Corrección de aplicación', 'aplicaciones/${aplicacion.id}', aplicacion.id, aplicacion.animalId, {
         'fechaHoraReal': aplicacion.fecha.toUtc().toIso8601String(),
         'dosis': dosis,
@@ -490,6 +498,9 @@ class Cuidados {
     if (motivo.trim().length < 3) {
       throw const ErrorCuidados('Indicá el motivo de la corrección.');
     }
+    _comprobar(validarLargo(observado, 1000, campo: 'Lo observado') ??
+        validarLargo(cuidado, 1000, campo: 'El cuidado realizado') ??
+        validarLargo(motivo, 500, campo: 'El motivo'));
     return _corregirLocal('Corrección de observación', 'observacionescuidados/${observacion.id}', observacion.id, observacion.animalId, {
         'fechaHora': observacion.fecha.toUtc().toIso8601String(),
         'observado': observado.trim(),
@@ -498,6 +509,11 @@ class Cuidados {
         if (observacion.version != null) 'version': observacion.version,
       },
     );
+  }
+
+  // Lanza el mensaje de validación, si lo hay, antes de guardar nada en el celular.
+  static void _comprobar(String? error) {
+    if (error != null) throw ErrorCuidados(error);
   }
 
   static bool _vigente(dynamic inicio) =>

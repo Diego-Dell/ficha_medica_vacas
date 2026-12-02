@@ -12,6 +12,7 @@ import 'fichas.dart';
 import 'clinica.dart';
 import 'tratamientos.dart';
 import 'granjas.dart';
+import 'validaciones.dart';
 import 'notificaciones.dart';
 import 'segundo_plano.dart';
 import 'sincronizacion.dart';
@@ -194,6 +195,10 @@ class Sesion {
   Future<String?> registrar(String correo, String contrasena, Granja granja) async {
     granjaRegistrada = null;
     correoRegistroEnviado = true;
+    // 6.1. Las mismas reglas que el formulario, por si se llama desde otro lado.
+    final invalido = validarCorreo(correo) ?? validarContrasena(contrasena) ?? validarNombrePersona(granja.dueno) ??
+        validarRunsa(granja.runsa) ?? (granja.superficie.isFinite && granja.superficie > 0 ? null : 'La superficie debe ser mayor a 0');
+    if (invalido != null) return invalido;
     try {
       final archivo = await Documentos.local(granja.documento);
       final bytes = await archivo.readAsBytes();
@@ -230,6 +235,9 @@ class Sesion {
       _crearCuenta(correo, contrasena, {'nombre': nombre.trim()});
 
   Future<String?> _crearCuenta(String correo, String contrasena, Map<String, dynamic> datos) async {
+    final invalido = validarCorreo(correo) ?? validarContrasena(contrasena) ??
+        (datos['nombre'] is String ? validarNombrePersona(datos['nombre'] as String) : null);
+    if (invalido != null) return invalido;
     final auth = _auth;
     if (auth == null) return 'La app no está configurada';
     try {
@@ -299,6 +307,7 @@ class Sesion {
 
   /// 10. Guarda la nueva contraseña de la sesión abierta por el enlace; devuelve null o el mensaje de error.
   Future<String?> cambiarContrasena(String contrasena) async {
+    if (validarContrasena(contrasena) case final String error) return error;
     final auth = _auth;
     if (auth == null) return 'La app no está configurada';
     try {

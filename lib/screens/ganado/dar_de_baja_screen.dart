@@ -33,7 +33,7 @@ class _DarDeBajaScreenState extends State<DarDeBajaScreen> {
     final elegida = await showDatePicker(
       context: context,
       initialDate: _fecha,
-      firstDate: DateTime(hoy.year - 10),
+      firstDate: primerDiaDelAnimal(_animal, DateTime(hoy.year - 10)),
       lastDate: hoy,
     );
     if (elegida != null) setState(() => _fecha = elegida);

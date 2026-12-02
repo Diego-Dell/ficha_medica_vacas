@@ -80,7 +80,7 @@ class _RecuperarScreenState extends State<RecuperarScreen> {
               textInputAction: TextInputAction.done,
               autocorrect: false,
               onFieldSubmitted: (_) => _enviar(),
-              validator: requerido,
+              validator: correoValido,
             ),
           ),
         ),

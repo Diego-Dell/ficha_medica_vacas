@@ -9,6 +9,7 @@ import '../models/animal.dart';
 import '../models/miembro.dart';
 import 'sincronizacion.dart';
 import 'granjas.dart';
+import 'validaciones.dart';
 
 // 1. Acceso único a las fichas del ganado (Singleton + Facade).
 //    Con API_URL configurada usa la API web (ASP.NET Core en Render); si no, Supabase directo.
@@ -98,6 +99,10 @@ class Fichas {
   }
 
   Future<String?> darDeBaja(Animal animal, DateTime fecha, String motivo) {
+    // 5.1. La baja no puede ser anterior al nacimiento ni tener un motivo fuera de 3 a 500 caracteres.
+    final invalido = validarFechaDelAnimal(animal, fecha, que: 'La fecha de baja') ??
+        validarLargo(motivo, 500, minimo: 3, campo: 'El motivo');
+    if (invalido != null) return Future.value(invalido);
     final dia = fecha.toIso8601String().substring(0, 10);
     return _guardar(
       api: () => _escribir('Baja de ficha', 'DELETE', '/${animal.id}', animal,

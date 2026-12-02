@@ -25,8 +25,6 @@ class _CrearCuentaScreenState extends State<CrearCuentaScreen> {
     super.dispose();
   }
 
-  String? _contrasenaValida(String? valor) => (valor ?? '').length < 6 ? 'Mínimo 6 caracteres' : null;
-
   Future<void> _enviar() async {
     // 1. Valida el formulario y evita envíos dobles.
     if (_enviando || !_form.currentState!.validate()) return;
@@ -64,7 +62,7 @@ class _CrearCuentaScreenState extends State<CrearCuentaScreen> {
                   controller: _nombre,
                   decoration: decoracionCampo(pista: 'Sofía Rojas', icono: 'perfil'),
                   textCapitalization: TextCapitalization.words,
-                  validator: textoEntre(3, 120),
+                  validator: validarNombrePersona,
                 ),
               ),
               CampoEtiquetado(
@@ -83,9 +81,12 @@ class _CrearCuentaScreenState extends State<CrearCuentaScreen> {
                   controller: _contrasena,
                   decoration: decoracionCampo(icono: 'candado'),
                   obscureText: true,
-                  validator: _contrasenaValida,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  validator: validarContrasena,
                 ),
               ),
+              const Text(reglaContrasena, style: TextStyle(color: colorTextoSuave, fontSize: 12)),
             ],
           ),
         ),

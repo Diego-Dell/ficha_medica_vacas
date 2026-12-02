@@ -37,8 +37,8 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
     final motivo = TextEditingController();
     final guardar = await _dialogo('Corregir aplicación', [
       Text('Dosis registrada: ${a.dosis} ${a.unidad}'),
-      _campo('Observación', observacion),
-      _campo('Motivo de la corrección *', motivo),
+      _campo('Observación', observacion, 1000),
+      _campo('Motivo de la corrección *', motivo, 500),
     ]);
     if (guardar != true || !mounted) return;
     try {
@@ -64,9 +64,9 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
     final cuidado = TextEditingController(text: o.cuidado);
     final motivo = TextEditingController();
     final guardar = await _dialogo('Corregir observación', [
-      _campo('Lo observado', observado),
-      _campo('Cuidado realizado', cuidado),
-      _campo('Motivo de la corrección *', motivo),
+      _campo('Lo observado', observado, 1000),
+      _campo('Cuidado realizado', cuidado, 1000),
+      _campo('Motivo de la corrección *', motivo, 500),
     ]);
     if (guardar != true || !mounted) return;
     try {
@@ -98,10 +98,13 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
         ),
       );
 
-  Widget _campo(String etiqueta, TextEditingController control) => CampoEtiquetado(
+  // 3. Cada cuadro corta en el mismo largo que acepta la API, así nada queda pendiente para ser rechazado.
+  Widget _campo(String etiqueta, TextEditingController control, int maximo) => CampoEtiquetado(
         etiqueta: etiqueta,
         child: TextField(
           controller: control,
+          maxLength: maximo,
+          maxLines: null,
           decoration: decoracionCampo(),
         ),
       );

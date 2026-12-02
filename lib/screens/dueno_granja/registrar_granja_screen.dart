@@ -35,8 +35,6 @@ class _RegistrarGranjaScreenState extends State<RegistrarGranjaScreen> {
     super.dispose();
   }
 
-  String? _contrasenaValida(String? valor) => (valor ?? '').length < 6 ? 'Mínimo 6 caracteres' : null;
-
   Future<void> _enviar() async {
     // 1. Valida el formulario y evita envíos dobles.
     if (_enviando || !_form.currentState!.validate()) return;
@@ -93,7 +91,7 @@ class _RegistrarGranjaScreenState extends State<RegistrarGranjaScreen> {
                   controller: _dueno,
                   decoration: decoracionCampo(icono: 'perfil'),
                   textCapitalization: TextCapitalization.words,
-                  validator: textoEntre(3, 120),
+                  validator: validarNombrePersona,
                 ),
               ),
               CampoEtiquetado(
@@ -112,8 +110,14 @@ class _RegistrarGranjaScreenState extends State<RegistrarGranjaScreen> {
                   controller: _contrasena,
                   decoration: decoracionCampo(icono: 'candado'),
                   obscureText: true,
-                  validator: _contrasenaValida,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  validator: validarContrasena,
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(reglaContrasena, style: TextStyle(color: colorTextoSuave, fontSize: 12)),
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

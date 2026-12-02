@@ -7,12 +7,8 @@ import 'vetlink.dart';
 /// 1. Conserva el documento elegido para subirlo con una sesión confirmada.
 Future<String?> elegirDocumento() => Documentos.elegir();
 
-/// 2. Valida que la superficie sea un número mayor a 0.
-String? superficieValida(String? valor) {
-  final numero = double.tryParse((valor ?? '').trim().replaceAll(',', '.'));
-  if (numero == null) return 'Ingresa un número';
-  return numero > 0 ? null : 'Debe ser mayor a 0';
-}
+/// 2. Valida que la superficie sea un número finito y positivo (rechaza Infinity y 1e309).
+String? superficieValida(String? valor) => validarSuperficie(valor);
 
 /// 3. Convierte la superficie a número y acepta coma decimal.
 double leerSuperficie(String valor) => double.parse(valor.trim().replaceAll(',', '.'));
@@ -71,7 +67,7 @@ class CamposGranja extends StatelessWidget {
             controller: runsa,
             decoration: decoracionCampo(pista: compacto ? null : 'SC-02418', icono: 'documento'),
             textCapitalization: TextCapitalization.characters,
-            validator: textoEntre(3, 30),
+            validator: validarRunsa,
           ),
         ),
         CampoEtiquetado(

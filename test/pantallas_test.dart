@@ -82,9 +82,8 @@ void main() {
     addTearDown(() => Sesion.instance.registroCliente = null);
     await abrir(tester, RegistrarGranjaScreen(elegir: () async => documento));
     await tocar(tester, 'Enviar registro');
-    expect(find.text('Campo obligatorio'), findsNWidgets(5));
-    expect(find.text('Mínimo 6 caracteres'), findsOneWidget);
-    expect(find.text('Ingresa un número'), findsOneWidget);
+    expect(find.text('Campo obligatorio'), findsNWidgets(6));
+    expect(find.text('Ingresá una contraseña'), findsOneWidget);
 
     final campos = find.byType(TextFormField);
     await tester.enterText(campos.at(0), 'Ana Pérez');
@@ -279,9 +278,14 @@ void main() {
     simularDatos(const {}, pedidos: pedidos);
     await abrir(tester, RegistrarOtraGranjaScreen(elegir: () async => documento));
     await tocar(tester, 'Enviar registro');
-    expect(find.text('Campo obligatorio'), findsNWidgets(3));
+    expect(find.text('Campo obligatorio'), findsNWidgets(4));
 
     final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(1), 'Infinity');
+    await tester.enterText(campos.at(2), 'AB');
+    await tocar(tester, 'Enviar registro');
+    expect(find.text('Ingresá las hectáreas, por ejemplo 12,5'), findsOneWidget);
+    expect(find.text('Escribí al menos 3 caracteres'), findsOneWidget);
     await tester.enterText(campos.at(0), 'Santa Rosa');
     await tester.enterText(campos.at(1), '12');
     await tester.enterText(campos.at(2), 'SC-02419');
