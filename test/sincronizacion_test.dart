@@ -71,11 +71,11 @@ void main() {
     expect((await almacen.todos()).single.estado, EstadoRegistro.sincronizado);
   });
 
-  test('Un 409 por envío anterior cuenta como sincronizado', () async {
+  test('Un 409 sin prueba del registro se conserva como rechazado', () async {
     await guardarSinRed();
     respuesta = 409;
     await sync.sincronizar();
-    expect((await almacen.todos()).single.estado, EstadoRegistro.sincronizado);
+    expect((await almacen.todos()).single.estado, EstadoRegistro.rechazado);
   });
 
   test('Sin autorización se conserva con aviso y sin cambiar de granja', () async {

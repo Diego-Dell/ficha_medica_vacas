@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/animal.dart';
@@ -179,6 +180,7 @@ class Tratamientos {
         'fichaBovinaId': animal.id,
         'atencionClinicaId': atencion.id,
       } else ...{
+        'id': const Uuid().v4(),
         'version': anterior.version,
         'fechaFinAnterior': fechaApi(fechaFin!),
         'motivoFinAnterior': motivoFin!.trim(),
@@ -382,6 +384,7 @@ class Tratamientos {
       final respuesta = await http.Response.fromStream(
         await _clienteHttp.send(pedido).timeout(const Duration(seconds: 60)),
       );
+      if (respuesta.statusCode >= 500) throw http.ClientException('El servidor no está disponible. El registro se conserva para reintentar.');
       if (respuesta.statusCode < 200 || respuesta.statusCode >= 300) {
         throw FalloTratamientos(_mensajeRespuesta(respuesta));
       }

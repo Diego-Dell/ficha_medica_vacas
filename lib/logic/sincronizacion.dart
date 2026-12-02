@@ -202,8 +202,11 @@ class Sincronizacion {
       autorId: _cuenta() ?? '',
       descripcion: descripcion,
     );
+    final anteriores = (await almacen.todos()).where((p) => p.porEnviar && p.autorId == pendiente.autorId && p.animalId == animalId).toList();
     await almacen.guardar(pendiente);
     _avisar();
+    // Primero se envía la ficha o indicación de la que dependen los siguientes registros.
+    if (anteriores.isNotEmpty) return ultimoEstado = EstadoRegistro.guardadoEnDispositivo;
     try {
       await enviar(datos);
       pendiente
@@ -247,23 +250,27 @@ class Sincronizacion {
         if (estado == 401) break; // Sesión vencida: se reintenta al volver a iniciar sesión.
         pendiente.intentos += 1;
         // 11.1. Un control ya cambiado da 409: solo cuenta como enviado si el servidor tiene este mismo resultado.
-        if (estado == 409 && pendiente.tipo == 'Control' &&
-            !await _controlRegistrado(api, pendiente)) {
+        if (estado == 409 && pendiente.tipo == 'Control') {
+          final coincide = await _controlRegistrado(api, pendiente);
           pendiente
-            ..estado = EstadoRegistro.rechazado
-            ..error = 'Otra persona actualizó este control antes de sincronizar. Revisalo en Avisos.';
+            ..estado = coincide ? EstadoRegistro.sincronizado : EstadoRegistro.rechazado
+            ..sincronizadoEn = coincide ? DateTime.now() : null
+            ..error = coincide ? null : 'Otra persona actualizó este control antes de sincronizar. Revisalo en Avisos.';
         } else if (estado == 409 && pendiente.esCorreccion) {
-          // 11.2. En una corrección, 409 significa que el registro cambió en el servidor: no se pisa.
+          // Una respuesta perdida se confirma leyendo la versión y los datos;
+          // un conflicto real se conserva para revisión y nunca se sobrescribe.
+          final coincide = await _mismoCambio(api, pendiente);
           pendiente
-            ..estado = EstadoRegistro.rechazado
-            ..error = 'El registro cambió en el servidor antes de enviar la corrección. Revisalo y volvé a corregir.';
-        } else if (estado < 300 || estado == 409) {
+            ..estado = coincide ? EstadoRegistro.sincronizado : EstadoRegistro.rechazado
+            ..sincronizadoEn = coincide ? DateTime.now() : null
+            ..error = coincide ? null : 'El registro cambió en el servidor antes de enviar la corrección. Revisalo y volvé a corregir.';
+        } else if (estado >= 200 && estado < 300 || estado == 409 && await _mismoRegistro(api, pendiente)) {
           // 11. 409: el registro ya estaba en el servidor por un envío anterior.
           pendiente
             ..estado = EstadoRegistro.sincronizado
             ..sincronizadoEn = DateTime.now()
             ..error = null;
-        } else if (estado == 400 || estado == 403 || estado == 404) {
+        } else if (estado == 400 || estado == 403 || estado == 404 || estado == 409) {
           // 12. Sin autorización o datos inválidos: se conserva con aviso y no se reasigna a otra granja.
           pendiente
             ..estado = EstadoRegistro.rechazado
@@ -272,6 +279,7 @@ class Sincronizacion {
           pendiente.estado = EstadoRegistro.pendiente;
         }
         await almacen.guardar(pendiente);
+        if (pendiente.estado != EstadoRegistro.sincronizado) break;
       }
       ultimaSincronizacion = DateTime.now();
       await _limpiar(almacen);
@@ -279,6 +287,59 @@ class Sincronizacion {
       _sincronizando = false;
       _avisar();
     }
+  }
+
+  Future<bool> _mismoRegistro(ReceptorApi api, Pendiente p) async {
+    // Solo un alta con el mismo UUID y los mismos datos puede reconciliar un 409.
+    if (p.esCorreccion || p.metodo != 'POST') return false;
+    try {
+      final respuesta = await api.consultar('${p.ruta}/${p.id}');
+      if (respuesta.statusCode != 200) return false;
+      final remoto = jsonDecode(respuesta.body);
+      if (remoto is! Map || remoto['id'] != p.id) return false;
+      for (final e in p.cuerpo.entries) {
+        if (e.key == 'id' || e.key.startsWith('cuenta')) continue;
+        final a = remoto[e.key], b = e.value;
+        if (a is String && b is String) {
+          final da = DateTime.tryParse(a), db = DateTime.tryParse(b);
+          if (da != null && db != null && da.isAtSameMomentAs(db)) continue;
+          if (a.toLowerCase() == b.toLowerCase()) continue;
+        }
+        if (a != b) return false;
+      }
+      return true;
+    } catch (_) { return false; }
+  }
+
+  Future<bool> _mismoCambio(ReceptorApi api, Pendiente p) async {
+    final version = p.cuerpo['version'];
+    if (version is! int) return false;
+    final ruta = RegExp(r'^(/api/[^/]+/[^/?]+)').firstMatch(p.ruta)?.group(1);
+    if (ruta == null) return false;
+    try {
+      final respuesta = await api.consultar(ruta);
+      if (respuesta.statusCode != 200) return false;
+      final remoto = jsonDecode(respuesta.body);
+      if (remoto is! Map || remoto['version'] != version + 1) return false;
+      final esperado = {...p.cuerpo}..remove('version')..remove('motivo');
+      if (p.tipo == 'Baja de ficha') {
+        final consulta = Uri.parse(p.ruta).queryParameters;
+        esperado.addAll({'fechaBaja': consulta['fecha'], 'motivoBaja': consulta['motivo']});
+      }
+      var comparados = 0;
+      for (final campo in esperado.entries) {
+        if (campo.key.startsWith('cuenta')) continue;
+        final a = remoto[campo.key], b = campo.value;
+        if (a is String && b is String) {
+          final da = DateTime.tryParse(a), db = DateTime.tryParse(b);
+          if (da != null && db != null && da.isAtSameMomentAs(db)) { comparados++; continue; }
+          if (a.toLowerCase() == b.toLowerCase()) { comparados++; continue; }
+        }
+        if (a != b) return false;
+        comparados++;
+      }
+      return comparados > 0;
+    } catch (_) { return false; }
   }
 
   Future<bool> _controlRegistrado(ReceptorApi api, Pendiente pendiente) async {
@@ -387,18 +448,21 @@ class Sincronizacion {
     } catch (error) {
       if (almacen == null || !sinConexion(error)) rethrow;
       final copia = await almacen.leerCopia(llave);
-      if (copia == null) rethrow;
+      if (copia == null) {
+        if (clave.startsWith('fichas/') && (await registros()).any((p) => p.tipo == 'Ficha' && p.granjaId == clave.substring(7) && p.porEnviar)) return <dynamic>[];
+        rethrow;
+      }
       return jsonDecode(copia);
     }
   }
 
   String _mensaje(http.Response respuesta) {
     try {
-      final datos = jsonDecode(utf8.decode(respuesta.bodyBytes));
+      final datos = jsonDecode(utf8.decode(respuesta.bodyBytes, allowMalformed: true));
       if (datos is Map && datos['error'] is String) return datos['error'] as String;
       if (datos is String) return datos;
     } on FormatException {
-      final texto = utf8.decode(respuesta.bodyBytes);
+      final texto = utf8.decode(respuesta.bodyBytes, allowMalformed: true);
       if (texto.isNotEmpty) return texto;
     }
     return respuesta.statusCode == 403

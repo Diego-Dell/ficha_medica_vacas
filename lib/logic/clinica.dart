@@ -41,6 +41,7 @@ class Clinica {
     pedido.headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'});
     if (datos != null) pedido.body = jsonEncode({...datos, 'cuentaVeterinarioId': autor});
     final respuesta = await _http.send(pedido).then(http.Response.fromStream).timeout(const Duration(seconds: 60));
+    if (respuesta.statusCode >= 500) throw http.ClientException('El servidor no está disponible. El registro se conserva para reintentar.');
     if (respuesta.statusCode >= 400) {
       final estado = respuesta.statusCode;
       throw FalloClinica(estado == 401 ? 'Tu sesión venció. Volvé a iniciar sesión'

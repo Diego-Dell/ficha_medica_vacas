@@ -10,6 +10,8 @@ enum Etapa {
 class Animal {
   const Animal({
     this.id = '',
+    this.version = 1,
+    this.sinSincronizar = false,
     required this.arete,
     this.nombre,
     this.raza,
@@ -23,6 +25,7 @@ class Animal {
   // 1. Crea el animal desde una fila de Supabase.
   factory Animal.fromMap(Map<String, dynamic> fila) => Animal(
         id: fila['id'] as String,
+        version: fila['version'] as int? ?? 1,
         arete: fila['identificacion'] as String,
         nombre: fila['nombre'] as String?,
         raza: fila['raza'] as String?,
@@ -36,6 +39,8 @@ class Animal {
   // 4. Crea el animal desde la respuesta de la API (camelCase y etapa con mayúscula).
   factory Animal.desdeApi(Map<String, dynamic> datos) => Animal(
         id: datos['id'] as String,
+        version: datos['version'] as int? ?? 1,
+        sinSincronizar: datos['sinSincronizar'] == true,
         arete: datos['identificacion'] as String,
         nombre: datos['nombre'] as String?,
         raza: datos['raza'] as String?,
@@ -57,6 +62,8 @@ class Animal {
       };
 
   final String id;
+  final int version;
+  final bool sinSincronizar;
   final String arete;
   final String? nombre;
   final String? raza;

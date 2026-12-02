@@ -49,7 +49,7 @@ void main() {
     expect(await Fichas.instance.actualizarEtapa(animal, Etapa.vaquilla), isNull);
     expect(pedidos.single.method, 'PATCH');
     expect(pedidos.single.url.path, '/api/fichasbovinas/f1/etapa');
-    expect(jsonDecode(pedidos.single.body), {'etapa': 'Vaquilla'});
+    expect(jsonDecode(pedidos.single.body), {'etapa': 'Vaquilla', 'version': 1});
     expect(await Fichas.instance.actualizar(animal), isNotNull);
     expect(pedidos, hasLength(1));
     entrarALosPinos(rol: RolMiembro.trabajador);
@@ -74,7 +74,7 @@ void main() {
     expect(await Fichas.instance.crear(animal), isNull);
     expect(jsonDecode(pedidos.last.body), {
       'identificacion': '0842', 'nombre': 'Lucera', 'raza': 'Holstein', 'etapa': 'Vaca',
-      'nacimiento': '2023-03-15', 'nacimientoEstimado': true, 'granjaId': 'g1',
+      'nacimiento': '2023-03-15', 'nacimientoEstimado': true, 'granjaId': 'g1', 'id': 'f1',
     });
 
     respuesta = http.Response('', 204);
@@ -84,7 +84,7 @@ void main() {
 
     expect(await Fichas.instance.darDeBaja(animal, DateTime(2026, 11, 20), ' Venta '), isNull);
     expect(pedidos.last.method, 'DELETE');
-    expect(pedidos.last.url.queryParameters, {'motivo': 'Venta', 'fecha': '2026-11-20'});
+    expect(pedidos.last.url.queryParameters, {'motivo': 'Venta', 'fecha': '2026-11-20', 'version': '1'});
   });
 
   test('Traduce los rechazos de la API a mensajes claros', () async {
@@ -93,7 +93,7 @@ void main() {
       (400, 'La identificación ya existe en esta granja.', 'Ya existe un animal con esa identificación en esta granja'),
       (403, '{"error":"Tu rol no permite esta operación."}', 'Tu rol no permite este cambio'),
       (401, '', 'Tu sesión venció. Volvé a iniciar sesión'),
-      (500, '', 'No se pudo guardar la ficha'),
+      (500, '', 'No se pudo conectar. Revisa tu internet'),
     ]) {
       respuesta = http.Response.bytes(utf8.encode(cuerpo), estado);
       expect(await Fichas.instance.crear(animal), mensaje, reason: '$estado');

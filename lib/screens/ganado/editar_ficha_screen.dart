@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../logic/fichas.dart';
 import '../../logic/granjas.dart';
+import '../../logic/sincronizacion.dart';
 import '../../models/animal.dart';
 import '../../models/miembro.dart';
 import '../../widgets/vetlink.dart';
@@ -76,6 +77,7 @@ class _EditarFichaScreenState extends State<EditarFichaScreen> {
     // 4. Mismo id al actualizar, así los registros siguen vinculados.
     final animal = Animal(
       id: _animal?.id ?? '',
+      version: _animal?.version ?? 1,
       arete: _arete.text.trim(),
       nombre: _opcional(_nombre.text),
       raza: _opcional(_raza.text),
@@ -94,7 +96,7 @@ class _EditarFichaScreenState extends State<EditarFichaScreen> {
       avisar(context, error);
       return;
     }
-    await mostrarRegistroGuardado(context);
+    await mostrarRegistroGuardado(context, estado: Sincronizacion.instance.ultimoEstado);
     if (mounted) Navigator.pop(context, true);
   }
 
