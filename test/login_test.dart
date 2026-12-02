@@ -162,9 +162,14 @@ void main() {
 
     await tocarCrear();
     expect(find.text('Campo obligatorio'), findsNWidgets(2));
-    expect(find.text('Mínimo 6 caracteres'), findsOneWidget);
+    expect(find.text('Ingresá una contraseña'), findsOneWidget);
 
     final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), '123');
+    await tester.enterText(campos.at(2), 'secreta');
+    await tocarCrear();
+    expect(find.text('Usá solo letras, espacios, apóstrofes y guiones'), findsOneWidget);
+    expect(find.text('Usá al menos 8 caracteres'), findsOneWidget);
     await tester.enterText(campos.at(0), ' Sofía Rojas ');
     await tester.enterText(campos.at(1), ' $correo ');
     await tester.enterText(campos.at(2), 'secreta1');
@@ -689,20 +694,25 @@ void main() {
     final pedidos = await abrirNuevaContrasena(tester);
     await tocar(tester, 'Guardar contraseña');
     await tester.pump();
-    expect(find.text('Campo obligatorio'), findsNWidgets(2));
+    expect(find.text('Ingresá una contraseña'), findsOneWidget);
+    expect(find.text('Campo obligatorio'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'abcdefgh');
+    await tocar(tester, 'Guardar contraseña');
+    await tester.pump();
+    expect(find.text('Incluí al menos un número'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Pradera7x');
     await tester.enterText(find.byType(TextFormField).last, 'distinta');
     await tocar(tester, 'Guardar contraseña');
     await tester.pump();
     expect(find.text('Las contraseñas no coinciden'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).last, 'abcdefgh');
+    await tester.enterText(find.byType(TextFormField).last, 'Pradera7x');
     await tester.tap(find.byTooltip('Mostrar contraseña'));
     await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField).first).obscureText, isFalse);
     await tocar(tester, 'Guardar contraseña');
     await tester.pumpAndSettle();
     final guardado = pedidos.singleWhere((p) => p.method == 'PUT');
-    expect((jsonDecode(guardado.body) as Map<String, dynamic>)['password'], 'abcdefgh');
+    expect((jsonDecode(guardado.body) as Map<String, dynamic>)['password'], 'Pradera7x');
     expect(pedidos.where((p) => p.url.path.endsWith('logout')), hasLength(1));
     expect(find.text('Tu contraseña se actualizó. Iniciá sesión con la nueva'), findsOneWidget);
     expect(find.text('inicio'), findsOneWidget);
@@ -710,8 +720,8 @@ void main() {
 
   testWidgets('Nueva contraseña avisa si es igual a la anterior', (tester) async {
     await abrirNuevaContrasena(tester, errorAlGuardar: 'same_password');
-    await tester.enterText(find.byType(TextFormField).first, 'abcdefgh');
-    await tester.enterText(find.byType(TextFormField).last, 'abcdefgh');
+    await tester.enterText(find.byType(TextFormField).first, 'Pradera7x');
+    await tester.enterText(find.byType(TextFormField).last, 'Pradera7x');
     await tocar(tester, 'Guardar contraseña');
     await tester.pumpAndSettle();
     expect(find.text('La nueva contraseña debe ser distinta de la anterior'), findsOneWidget);

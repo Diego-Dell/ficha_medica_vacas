@@ -104,7 +104,7 @@ class _CuentaAdministrativaScreenState
                     enabled: !_guardando,
                     maxLength: 120,
                     decoration: decoracionCampo(),
-                    validator: requerido,
+                    validator: validarNombrePersona,
                   ),
                 ),
                 const Text('Correo de acceso'),

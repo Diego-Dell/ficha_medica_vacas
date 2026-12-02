@@ -76,11 +76,7 @@ class _NuevaContrasenaScreenState extends State<NuevaContrasenaScreen> {
                     ),
                   ),
                 ),
-                validator: (valor) =>
-                    requerido(valor) ??
-                    ((valor?.length ?? 0) < 8
-                        ? 'Usá al menos 8 caracteres'
-                        : null),
+                validator: validarContrasena,
               ),
             ),
             CampoEtiquetado(
@@ -104,7 +100,7 @@ class _NuevaContrasenaScreenState extends State<NuevaContrasenaScreen> {
         ),
       ),
       const Text(
-        'Usá al menos 8 caracteres.',
+        reglaContrasena,
         style: TextStyle(color: colorTextoSuave, fontSize: 12),
       ),
       const SizedBox(height: 24),

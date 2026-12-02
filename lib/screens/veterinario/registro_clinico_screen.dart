@@ -100,7 +100,7 @@ class _RegistroClinicoScreenState extends State<RegistroClinicoScreen> {
             onPressed: _guardando
                 ? null
                 : () async {
-                    final minimo = prevista ? _fecha : DateTime(2000);
+                    final minimo = prevista ? _fecha : primerDiaDelAnimal(_animal, DateTime(2000));
                     final maximo = prevista
                         ? DateTime(DateTime.now().year + 5, 12, 31)
                         : DateUtils.dateOnly(DateTime.now());
@@ -207,6 +207,10 @@ class _RegistroClinicoScreenState extends State<RegistroClinicoScreen> {
         context,
         'Solo el veterinario puede registrar en una ficha activa',
       );
+      return;
+    }
+    if (validarFechaDelAnimal(animal, _fecha, que: 'La fecha de la atención') case final String error) {
+      avisar(context, error);
       return;
     }
     if (widget.reproductivo) {

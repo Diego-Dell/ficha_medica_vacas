@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../logic/validaciones.dart';
+
+export '../logic/validaciones.dart';
+
 // 1. Colores del manual de marca (mismos que el diseño original).
 const colorVerde = Color(0xFF2F5D46);
 const colorVerdeOscuro = Color(0xFF24402F);
@@ -57,10 +61,8 @@ ThemeData temaVetLink() {
 /// 2. Valida que un campo obligatorio tenga texto.
 String? requerido(String? valor) => (valor == null || valor.trim().isEmpty) ? 'Campo obligatorio' : null;
 
-// Validaciones de entrada comunes a todos los módulos (casos de uso).
-final _correo = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
-String? correoValido(String? valor) =>
-    requerido(valor) ?? (_correo.hasMatch(valor!.trim()) ? null : 'Ingresá un correo válido');
+// Validaciones de entrada comunes a todos los módulos (casos de uso), en lib/logic/validaciones.dart.
+String? correoValido(String? valor) => validarCorreo(valor);
 
 String? Function(String?) textoEntre(int minimo, int maximo) => (valor) {
   final texto = valor?.trim() ?? '';

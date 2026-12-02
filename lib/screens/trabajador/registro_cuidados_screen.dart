@@ -38,7 +38,7 @@ class _ObservacionScreenState extends State<ObservacionScreen> {
     final dia = await showDatePicker(
       context: context,
       initialDate: _fecha,
-      firstDate: DateTime(hoy.year - 2),
+      firstDate: primerDiaDelAnimal(_animal, DateTime(hoy.year - 2)),
       lastDate: hoy,
     );
     if (dia == null || !mounted) {
@@ -219,7 +219,7 @@ class _AplicacionScreenState extends State<AplicacionScreen> {
     final dia = await showDatePicker(
       context: context,
       initialDate: _fecha,
-      firstDate: DateTime(hoy.year - 2),
+      firstDate: primerDiaDelAnimal(_animal, DateTime(hoy.year - 2)),
       lastDate: hoy,
     );
     if (dia == null || !mounted) {

@@ -6,6 +6,7 @@ import '../models/miembro.dart';
 import 'sesion.dart';
 import 'documentos.dart';
 import 'sincronizacion.dart';
+import 'validaciones.dart';
 
 typedef Vinculo = ({Granja granja, RolMiembro rol});
 typedef Resumen = ({int miembros, int pendientes});
@@ -400,6 +401,7 @@ class Granjas {
 
   /// 12. Actualiza el RUNSA de la granja actual; solo el dueño puede hacerlo.
   Future<String?> actualizarRunsa(String runsa) async {
+    if (validarRunsa(runsa) case final String error) return error;
     final limpio = runsa.trim().toUpperCase();
     try {
       final filas = await _db

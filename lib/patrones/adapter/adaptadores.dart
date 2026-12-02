@@ -1,3 +1,4 @@
+import '../../logic/validaciones.dart';
 import '../../models/animal.dart';
 import 'adaptados.dart';
 import 'fuente_ganado.dart';
@@ -10,14 +11,15 @@ Etapa? _etapa(String? texto) => switch (texto?.trim().toLowerCase()) {
       _ => null,
     };
 
+// 1.0. Solo fechas de calendario reales: 31/02/2025 se rechaza en vez de convertirse en 03/03/2025.
 DateTime? _fecha(String? texto) {
   final t = texto?.trim() ?? '';
   if (t.isEmpty) return null;
   final dma = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$').firstMatch(t);
-  if (dma != null) {
-    return DateTime(int.parse(dma[3]!), int.parse(dma[2]!), int.parse(dma[1]!));
-  }
-  return DateTime.tryParse(t);
+  if (dma != null) return fechaExacta(int.parse(dma[3]!), int.parse(dma[2]!), int.parse(dma[1]!));
+  final amd = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(t);
+  if (amd != null) return fechaExacta(int.parse(amd[1]!), int.parse(amd[2]!), int.parse(amd[3]!));
+  return null;
 }
 
 String? _texto(Object? valor) {
