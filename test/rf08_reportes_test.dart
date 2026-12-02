@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:ficha_medica_vacas/logic/clinica.dart';
 import 'package:ficha_medica_vacas/logic/cuidados.dart';
+import 'package:ficha_medica_vacas/logic/descargas.dart';
 import 'package:ficha_medica_vacas/logic/fichas.dart';
 import 'package:ficha_medica_vacas/logic/reportes.dart';
 import 'package:ficha_medica_vacas/logic/sesion.dart';
@@ -339,7 +340,7 @@ void main() {
         alDescargar: (nombre, bytes) async {
           archivoDescargado = nombre;
           bytesDescargados = bytes;
-          return '/descargas/$nombre';
+          return ArchivoGuardado('/descargas/$nombre', 'application/pdf', enDescargas: false);
         },
       ),
     );
@@ -399,7 +400,7 @@ void main() {
           if (cancelar) return null;
           archivoDescargado = nombre;
           bytesDescargados = bytes;
-          return '/descargas/$nombre';
+          return ArchivoGuardado('/descargas/$nombre', 'application/pdf', enDescargas: false);
         },
       ),
     );

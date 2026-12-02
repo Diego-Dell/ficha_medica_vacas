@@ -1,27 +1,31 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import '../logic/descargas.dart';
 import '../logic/granjas.dart';
 import '../logic/reporte_excel.dart';
 import '../logic/reportes.dart';
 import '../models/animal.dart';
 import '../widgets/vetlink.dart';
 
-typedef DescargadorPdf = Future<String?> Function(String nombreArchivo, Uint8List bytes);
+typedef DescargadorPdf = Future<ArchivoGuardado?> Function(String nombreArchivo, Uint8List bytes);
 
-Future<String?> _guardarPdfPredeterminado(String nombreArchivo, Uint8List bytes) async {
-  final uri = await FilePicker.saveFile(
-    dialogTitle: 'Guardar reporte PDF',
-    fileName: nombreArchivo,
-    bytes: bytes,
-    mimeType: 'application/pdf',
-  );
-  return uri?.toString();
+const _mimePdf = 'application/pdf';
+const _mimeExcel = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+// 0. Guarda el archivo en Descargas/VetLink (Android 10+) o con el diálogo del sistema; null si se canceló.
+Future<ArchivoGuardado?> _guardarArchivo(String nombreArchivo, Uint8List bytes, String mime, String titulo) async {
+  if (bytes.isEmpty) throw const FalloReporte('El archivo quedó vacío. Generá el reporte de nuevo.');
+  return Descargas.guardar(nombreArchivo, bytes, mime, titulo);
 }
 
-void _mostrarToastPdfDescargado(BuildContext context, ReporteGenerado reporte) {
+Future<ArchivoGuardado?> _guardarPdfPredeterminado(String nombreArchivo, Uint8List bytes) =>
+    _guardarArchivo(nombreArchivo, bytes, _mimePdf, 'Guardar reporte PDF');
+
+// 0.1. Aviso de descarga con "Abrir": usa la app del celular y, si no hay, el visor interno (solo PDF).
+void _mostrarAvisoDescarga(BuildContext context, ArchivoGuardado archivo, String tipo, {ReporteGenerado? reporte}) {
+  final texto = archivo.enDescargas ? '$tipo guardado en ${Descargas.carpeta}' : '$tipo guardado';
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -29,34 +33,43 @@ void _mostrarToastPdfDescargado(BuildContext context, ReporteGenerado reporte) {
         shape: const StadiumBorder(),
         backgroundColor: colorVerdeOscuro,
         behavior: SnackBarBehavior.floating,
-        content: const Row(
+        content: Row(
           children: [
-            Icono('descargar', color: Colors.white, tam: 18),
-            SizedBox(width: 10),
+            const Icono('descargar', color: Colors.white, tam: 18),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'PDF guardado',
+                texto,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
               ),
             ),
           ],
         ),
-        action: SnackBarAction(
-          label: 'Abrir',
-          textColor: Colors.white,
-          onPressed: () {
-            if (context.mounted) {
-              Navigator.push<void>(
-                context,
-                MaterialPageRoute(builder: (_) => _VisorPdfScreen(reporte: reporte)),
-              );
-            }
-          },
-        ),
+        action: archivo.enDescargas || reporte != null
+            ? SnackBarAction(
+                label: 'Abrir',
+                textColor: Colors.white,
+                onPressed: () async {
+                  if (await Descargas.abrir(archivo)) return;
+                  if (!context.mounted) return;
+                  if (reporte != null) {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(builder: (_) => _VisorPdfScreen(reporte: reporte)),
+                    );
+                  } else {
+                    avisar(context, 'Instalá una app de hojas de cálculo para abrir el Excel');
+                  }
+                },
+              )
+            : null,
       ),
     );
 }
+
+void _mostrarToastPdfDescargado(BuildContext context, ReporteGenerado reporte, ArchivoGuardado archivo) =>
+    _mostrarAvisoDescarga(context, archivo, 'PDF', reporte: reporte);
 
 Future<void> _compartirPdf(BuildContext context, ReporteGenerado reporte) async {
   try {
@@ -96,6 +109,7 @@ class ReportesScreen extends StatefulWidget {
     this.enPestana = false,
     this.alVolver,
     this.alDescargar,
+    this.alDescargarExcel,
   });
 
   final bool enPestana;
@@ -103,6 +117,7 @@ class ReportesScreen extends StatefulWidget {
 
   /// Permite inyectar la descarga en pruebas sin canales nativos.
   final DescargadorPdf? alDescargar;
+  final DescargadorPdf? alDescargarExcel;
 
   @override
   State<ReportesScreen> createState() => _ReportesScreenState();
@@ -201,7 +216,8 @@ class _ReportesScreenState extends State<ReportesScreen> {
       await accion();
     } on FalloReporte catch (e) {
       if (mounted) setState(() => _error = e.mensaje);
-    } on Exception {
+    } catch (_) {
+      // Cualquier falla del diálogo de guardar o del archivo se muestra en la pantalla, nunca cierra la app.
       if (mounted) setState(() => _error = mensajeError);
     } finally {
       if (mounted) setState(() => _ocupado = false);
@@ -210,6 +226,8 @@ class _ReportesScreenState extends State<ReportesScreen> {
 
   Future<void> _abrirVistaPrevia(ReporteGenerado reporte) async {
     if (!mounted) return;
+    // El aviso de una descarga anterior no sigue tapando los botones de la vista previa.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
@@ -228,21 +246,30 @@ class _ReportesScreenState extends State<ReportesScreen> {
         );
         final descargador = widget.alDescargar ?? _guardarPdfPredeterminado;
         final destino = await descargador(reporte.nombreArchivo, reporte.pdf);
-        if (destino != null && mounted) _mostrarToastPdfDescargado(context, reporte);
+        if (!mounted) return;
+        if (destino == null) {
+          avisar(context, 'Descarga cancelada');
+        } else {
+          _mostrarToastPdfDescargado(context, reporte, destino);
+        }
       }, 'No se pudo descargar el reporte PDF. Intentá nuevamente.');
 
   // Resumen en Excel con el período anterior para comparar.
   Future<void> _descargarExcel() => _ejecutarReporte(() async {
+        if (Granjas.instance.seleccionada == null) {
+          throw const FalloReporte('Elegí una granja antes de generar el reporte.');
+        }
         final datos = _datos ?? (await Reportes.instance.cargarVistaGranja(periodo: _periodo));
         final bytes = excelGranja(datos.conPeriodo(_periodo));
         final nombre = 'resumen_${datos.granja.nombre}_${_periodo.name}.xlsx'.replaceAll(RegExp(r'[^\w.\-]+'), '_');
-        final destino = await FilePicker.saveFile(
-          dialogTitle: 'Guardar reporte Excel',
-          fileName: nombre,
-          bytes: bytes,
-          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        );
-        if (destino != null && mounted) avisar(context, 'Excel guardado');
+        final destino = await (widget.alDescargarExcel ??
+            (n, b) => _guardarArchivo(n, b, _mimeExcel, 'Guardar reporte Excel'))(nombre, bytes);
+        if (!mounted) return;
+        if (destino == null) {
+          avisar(context, 'Descarga cancelada');
+        } else {
+          _mostrarAvisoDescarga(context, destino, 'Excel');
+        }
       }, 'No se pudo generar el Excel. Intentá nuevamente.');
 
   Future<void> _abrirResumenPreview() => _ejecutarReporte(() async {
@@ -731,8 +758,15 @@ class _VistaPreviaReporteScreenState extends State<VistaPreviaReporteScreen> {
     try {
       final descargador = widget.alDescargar ?? _guardarPdfPredeterminado;
       final destino = await descargador(widget.reporte.nombreArchivo, widget.reporte.pdf);
-      if (destino != null && mounted) _mostrarToastPdfDescargado(context, widget.reporte);
-    } on Exception {
+      if (!mounted) return;
+      if (destino == null) {
+        avisar(context, 'Descarga cancelada');
+      } else {
+        _mostrarToastPdfDescargado(context, widget.reporte, destino);
+      }
+    } on FalloReporte catch (e) {
+      if (mounted) avisar(context, e.mensaje);
+    } catch (_) {
       if (mounted) avisar(context, 'No se pudo descargar el PDF. Intentá nuevamente');
     } finally {
       if (mounted) setState(() => _descargando = false);
