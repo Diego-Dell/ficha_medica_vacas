@@ -6,23 +6,28 @@ import 'vetlink.dart';
 
 // Se reutiliza en Gestionar ganado (pendientes) y en la ficha (antecedentes).
 class TrasladosGanado extends StatefulWidget {
-  const TrasladosGanado({super.key, this.fichaId, this.alCambiar});
+  const TrasladosGanado({super.key, this.fichaId, this.alCambiar, this.servicio});
   final String? fichaId;
   final VoidCallback? alCambiar;
+  final Traslados? servicio;
   @override
   State<TrasladosGanado> createState() => _TrasladosGanadoState();
 }
 class _TrasladosGanadoState extends State<TrasladosGanado> {
   late Future<List<Map<String, dynamic>>> _datos = _cargar();
   bool _ocupado = false;
-  Future<List<Map<String, dynamic>>> _cargar() => Traslados.instance.listar(Granjas.instance.actual.id, ficha: widget.fichaId);
-  void _recargar() => setState(() => _datos = _cargar());
+  Traslados get _servicio => widget.servicio ?? Traslados.instance;
+  Future<List<Map<String, dynamic>>> _cargar() => _servicio.listar(Granjas.instance.actual.id, ficha: widget.fichaId);
+  void _recargar() {
+    // setState debe ser síncrono: FutureBuilder espera la consulta nueva.
+    setState(() { _datos = _cargar(); });
+  }
 
   Future<void> _documento(String id) async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
     try {
-      final bytes = await Traslados.instance.documento(id);
+      final bytes = await _servicio.documento(id);
       if (!mounted) return;
       await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Scaffold(
         appBar: AppBar(title: const Text('GMA adjunta')),
@@ -42,7 +47,7 @@ class _TrasladosGanadoState extends State<TrasladosGanado> {
     if (confirmar != true || !mounted) return;
     setState(() => _ocupado = true);
     try {
-      await Traslados.instance.responder(t['id'], accion);
+      await _servicio.responder(t['id'], accion);
       if (!mounted) return;
       avisar(context, aceptar ? 'Animal recibido con su historial' : 'Solicitud actualizada');
       _recargar();
