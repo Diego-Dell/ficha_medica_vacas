@@ -13,6 +13,8 @@ import '../../patrones/factory/inicio_por_rol.dart';
 import 'dar_de_baja_screen.dart';
 import '../../widgets/historial_clinico.dart';
 import 'editar_ficha_screen.dart';
+import 'trasladar_animal_screen.dart';
+import '../../widgets/traslados_ganado.dart';
 
 // 1. Ficha del animal: activa, o conservada después de la baja.
 class FichaAnimalScreen extends StatefulWidget {
@@ -149,6 +151,13 @@ class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
           ),
         ),
         const SizedBox(height: 16),
+        if (!a.deBaja && !a.sinSincronizar && rol == RolMiembro.dueno && !Granjas.instance.sesionAdministradora)
+          TextButton.icon(icon: const Icon(Icons.swap_horiz), label: const Text('Trasladar animal'), onPressed: () async {
+            final cambio = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => TrasladarAnimalScreen(animal: a)));
+            // La ficha puede haber salido de esta granja: regresar al listado y recargarlo.
+            if (cambio == true && context.mounted) Navigator.pop(context);
+          }),
+        TrasladosGanado(fichaId: a.id),
         FutureBuilder<ValoracionAnimal>(
           future: _valoracion,
           builder: (context, estado) {

@@ -12,6 +12,7 @@ import '../../models/animal.dart';
 import '../../models/miembro.dart';
 import '../../models/registro_clinico.dart';
 import '../../widgets/vetlink.dart';
+import '../../widgets/traslados_ganado.dart';
 import 'editar_ficha_screen.dart';
 import 'ficha_animal_screen.dart';
 
@@ -164,6 +165,8 @@ class _GanadoScreenState extends State<GanadoScreen> {
             )
           : null,
       children: [
+        if (Granjas.instance.rol == RolMiembro.dueno && !Granjas.instance.sesionAdministradora)
+          TrasladosGanado(key: ValueKey(_datos), alCambiar: _recargar),
         TextField(
           controller: _busqueda,
           decoration: decoracionCampo(pista: 'Buscar por identificación o nombre', icono: 'buscar'),
