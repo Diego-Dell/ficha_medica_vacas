@@ -37,7 +37,7 @@ class _MenuGranjasState extends State<MenuGranjas> {
                 builder: (context, estado) {
                   if (estado.hasError) {
                     return TextButton(
-                      onPressed: () => setState(() => _vinculos = Granjas.instance.misVinculos()),
+                      onPressed: () => setState(() { _vinculos = Granjas.instance.misVinculos(); }),
                       child: const Text('No se pudieron cargar tus granjas. Reintentar'),
                     );
                   }

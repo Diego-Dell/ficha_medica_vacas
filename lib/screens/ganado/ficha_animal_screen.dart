@@ -166,7 +166,7 @@ class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
             }
             if (estado.hasError) {
               return TextButton(
-                onPressed: () => setState(() => _valoracion = _cargarValoracion()),
+                onPressed: () => setState(() { _valoracion = _cargarValoracion(); }),
                 child: const Text('No se pudo cargar la valoración. Reintentar'),
               );
             }
@@ -183,7 +183,7 @@ class _FichaAnimalScreenState extends State<FichaAnimalScreen> {
                   dato('Fecha de preñez', valoracion.prenez == null
                       ? 'Sin valorar' : fechaCorta(valoracion.prenez!.fecha)),
                   TextButton(
-                    onPressed: () => setState(() => _valoracion = _cargarValoracion()),
+                    onPressed: () => setState(() { _valoracion = _cargarValoracion(); }),
                     child: const Text('Actualizar valoración'),
                   ),
                 ],

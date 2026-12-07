@@ -60,7 +60,7 @@ class _HistorialClinicoState extends State<HistorialClinico> {
         }),
       ),
       TextButton(
-        onPressed: () => setState(() => _registros = _cargar()),
+        onPressed: () => setState(() { _registros = _cargar(); }),
         child: const Text('Actualizar antecedentes'),
       ),
       FutureBuilder<List<RegistroClinico>>(
@@ -118,7 +118,7 @@ class _HistorialClinicoState extends State<HistorialClinico> {
                                 ),
                               );
                               if (mounted) {
-                                setState(() => _registros = _cargar());
+                                setState(() { _registros = _cargar(); });
                               }
                             },
                             child: const Text('Corregir registro'),

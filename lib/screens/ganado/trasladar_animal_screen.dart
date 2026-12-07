@@ -8,8 +8,9 @@ import '../../models/animal.dart';
 import '../../widgets/vetlink.dart';
 
 class TrasladarAnimalScreen extends StatefulWidget {
-  const TrasladarAnimalScreen({super.key, required this.animal});
+  const TrasladarAnimalScreen({super.key, required this.animal, this.servicio});
   final Animal animal;
+  final Traslados? servicio;
   @override
   State<TrasladarAnimalScreen> createState() => _TrasladarAnimalScreenState();
 }
@@ -22,6 +23,7 @@ class _TrasladarAnimalScreenState extends State<TrasladarAnimalScreen> {
   Uint8List? _gma;
   String? _archivo, _error;
   bool _ocupado = false, _buscado = false;
+  Traslados get _servicio => widget.servicio ?? Traslados.instance;
   @override
   void dispose() { _buscar.dispose(); super.dispose(); }
 
@@ -34,7 +36,8 @@ class _TrasladarAnimalScreenState extends State<TrasladarAnimalScreen> {
   }
 
   Future<void> _enviar() async {
-    if (_destino == null || _gma == null) { setState(() => _error = 'Elegí el destino y adjuntá la GMA en PDF'); return; }
+    if (_destino == null) { setState(() => _error = 'Elegí la granja de destino'); return; }
+    if (_gma == null) { setState(() => _error = 'Es obligatorio adjuntar la GMA en PDF para trasladar el animal'); return; }
     final propia = _destino!['propia'] == true;
     final confirmar = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: Text(propia ? 'Confirmar recepción' : 'Solicitar traslado'),
@@ -46,7 +49,7 @@ class _TrasladarAnimalScreenState extends State<TrasladarAnimalScreen> {
     ));
     if (confirmar != true || !mounted) return;
     await _accion(() async {
-      final estado = await Traslados.instance.solicitar(id: _id, animal: widget.animal, destino: _destino!['id'], gma: _gma!);
+      final estado = await _servicio.solicitar(id: _id, animal: widget.animal, destino: _destino!['id'], gma: _gma!);
       if (!mounted) return;
       avisar(context, estado == 'Aceptado' ? 'Animal trasladado con su historial' : 'Solicitud enviada. Pendiente de recepción');
       Navigator.pop(context, true);
@@ -65,7 +68,7 @@ class _TrasladarAnimalScreenState extends State<TrasladarAnimalScreen> {
       TextField(controller: _buscar, enabled: !_ocupado, decoration: decoracionCampo(pista: 'Nombre de la granja de destino')),
       TextButton(onPressed: _ocupado ? null : () => _accion(() async {
         if (_buscar.text.trim().length < 2) throw const ErrorTraslado('Escribí al menos dos letras del nombre');
-        final datos = await Traslados.instance.destinos(Granjas.instance.actual.id, _buscar.text);
+        final datos = await _servicio.destinos(Granjas.instance.actual.id, _buscar.text);
         if (mounted) setState(() { _resultados = datos; _buscado = true; });
       }), child: const Text('Buscar granja')),
       if (_buscado && _resultados.isEmpty) const Text('No se encontraron granjas confirmadas con ese nombre.'),
@@ -82,7 +85,7 @@ class _TrasladarAnimalScreenState extends State<TrasladarAnimalScreen> {
           final datos = await (await Documentos.local(ruta)).readAsBytes();
           if (mounted) setState(() { _gma = datos; _archivo = Documentos.nombre(ruta); _id = const Uuid().v4(); });
         })),
-      const Text('PDF de hasta 10 MB. Esta operación requiere conexión.'),
+      const Text('GMA obligatoria en PDF, hasta 10 MB. Esta operación requiere conexión.'),
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_error!, style: const TextStyle(color: colorRojo))),
       const SizedBox(height: 16),
       FilledButton(onPressed: _ocupado ? null : _enviar, child: Text(_ocupado ? 'Procesando…' : _destino?['propia'] == true ? 'Confirmar traslado' : 'Enviar solicitud')),

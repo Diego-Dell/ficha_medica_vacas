@@ -29,7 +29,7 @@ class _HistorialCuidadosState extends State<HistorialCuidados> {
     return (aplicaciones, observaciones);
   }
 
-  void _recargar() => setState(() => _datos = _cargar());
+  void _recargar() => setState(() { _datos = _cargar(); });
 
   // 2. Corrección: pide los datos nuevos y el motivo; la base guarda el dato anterior.
   Future<void> _corregirAplicacion(AplicacionCuidado a) async {

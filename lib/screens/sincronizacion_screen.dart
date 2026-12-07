@@ -28,7 +28,7 @@ class _SincronizacionScreenState extends State<SincronizacionScreen> {
   }
 
   void _recargar() {
-    if (mounted) setState(() => _registros = Sincronizacion.instance.registros());
+    if (mounted) setState(() { _registros = Sincronizacion.instance.registros(); });
   }
 
   // 2. Reintento manual; el automático ocurre al volver la conexión.
