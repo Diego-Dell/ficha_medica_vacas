@@ -174,7 +174,8 @@ class ConstructorPdf implements ConstructorReporte {
         child: pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.SizedBox(width: 145, child: pw.Text(etiqueta, style: _estilo(peso: pw.FontWeight.bold, color: _verdeOscuro))),
+            pw.SizedBox(width: 175, child: pw.Text(etiqueta, style: _estilo(peso: pw.FontWeight.bold, color: _verdeOscuro))),
+            pw.SizedBox(width: 8),
             pw.Expanded(child: pw.Text(valor, style: _estilo(color: _color(tono)))),
           ],
         ),

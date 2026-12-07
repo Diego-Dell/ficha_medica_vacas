@@ -202,10 +202,53 @@ class Sesion {
   @visibleForTesting
   http.Client? registroCliente;
 
-  /// 5. Envía el enlace de recuperación; devuelve null o el mensaje de error.
+  @visibleForTesting
+  http.Client? consultaCliente;
+  @visibleForTesting
+  String? urlPrueba;
+
+  static const correoSinCuenta = 'No hay una cuenta con ese correo. Revisá cómo lo escribiste o registrate';
+
+  /// 4.1. Pregunta a la base si hay una cuenta con ese correo, sin iniciar sesión (función estado_cuenta).
+  ///      Devuelve 'activa', 'sin_confirmar', 'desactivada' o 'no_existe'; null si no se pudo saber.
+  Future<String?> estadoCuenta(String correo) async {
+    final url = urlPrueba ?? _url;
+    if (url.isEmpty) return null;
+    final cliente = consultaCliente ?? http.Client();
+    try {
+      final respuesta = await cliente
+          .post(Uri.parse('$url/rest/v1/rpc/estado_cuenta'),
+              headers: {
+                'apikey': _clavePublica,
+                'Authorization': 'Bearer $_clavePublica',
+                'Content-Type': 'application/json',
+              },
+              body: jsonEncode({'p_correo': correo.trim()}))
+          .timeout(const Duration(seconds: 20));
+      if (respuesta.statusCode != 200) return null;
+      final estado = jsonDecode(respuesta.body);
+      return estado is String ? estado : null;
+    } on Exception {
+      return null;
+    } finally {
+      if (consultaCliente == null) cliente.close();
+    }
+  }
+
+  /// 5. Envía el enlace de recuperación solo a una cuenta que existe y está confirmada; devuelve null o el mensaje de error.
   Future<String?> recuperar(String correo) async {
+    if (validarCorreo(correo) case final String error) return error;
     final auth = _auth;
     if (auth == null) return 'La app no está configurada';
+    // 5.1. Sin cuenta, sin confirmar o desactivada: no se envía ningún correo.
+    switch (await estadoCuenta(correo)) {
+      case 'no_existe':
+        return correoSinCuenta;
+      case 'sin_confirmar':
+        return 'Esa cuenta todavía no está confirmada. Primero abrí el correo de confirmación';
+      case 'desactivada':
+        return 'Esa cuenta está desactivada. Contactá al administrador';
+    }
     try {
       await auth.resetPasswordForEmail(correo.trim(), redirectTo: enlaceRecuperacion);
       return null;
@@ -317,8 +360,18 @@ class Sesion {
 
   /// Reintenta el correo de una cuenta existente, sin volver a registrar su granja.
   Future<String?> reenviarConfirmacion(String correo) async {
+    if (validarCorreo(correo) case final String error) return error;
     final auth = _auth;
     if (auth == null) return 'La app no está configurada';
+    // Sin cuenta o ya confirmada: no se reenvía nada.
+    switch (await estadoCuenta(correo)) {
+      case 'no_existe':
+        return correoSinCuenta;
+      case 'activa':
+        return 'Esa cuenta ya está confirmada. Iniciá sesión';
+      case 'desactivada':
+        return 'Esa cuenta está desactivada. Contactá al administrador';
+    }
     try {
       await auth.resend(type: OtpType.signup, email: correo.trim(), emailRedirectTo: enlaceConfirmacion);
       return null;
