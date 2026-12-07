@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,6 +33,25 @@ void main() {
   });
 
   tearDown(() => sync.usar());
+
+  test('El temporizador no duplica el envío que sigue haciendo el formulario', () async {
+    final iniciado = Completer<void>();
+    final terminar = Completer<void>();
+    final guardado = sync.guardar(
+      tipo: 'Reproducción', ruta: '/api/eventosreproductivos',
+      cuerpo: {'fichaBovinaId': 'vaca-1'}, granjaId: 'granja-1',
+      animalId: 'vaca-1', descripcion: 'Valoración',
+      enviar: (_) async { iniciado.complete(); await terminar.future; },
+    );
+    await iniciado.future;
+    await sync.sincronizar();
+    expect(enviados, isEmpty);
+    terminar.complete();
+    expect(await guardado, EstadoRegistro.sincronizado);
+    await sync.sincronizar();
+    expect(enviados, isEmpty);
+    expect((await almacen.todos()).single.estado, EstadoRegistro.sincronizado);
+  });
 
   Future<EstadoRegistro> guardarSinRed({String granja = 'granja-1'}) => sync.guardar(
         tipo: 'Clínica',

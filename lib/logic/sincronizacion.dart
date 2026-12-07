@@ -125,6 +125,8 @@ class Sincronizacion {
   Timer? _reloj;
   Future<void>? _apertura;
   bool _sincronizando = false;
+  // El temporizador no debe reenviar un registro que el formulario está enviando.
+  final Set<String> _enviandoDesdeFormulario = {};
 
   // 5. Avisa a las pantallas cuando cambia algún pendiente.
   final cambios = ValueNotifier<int>(0);
@@ -219,31 +221,36 @@ class Sincronizacion {
       descripcion: descripcion,
     );
     final anteriores = (await almacen.todos()).where((p) => p.porEnviar && p.autorId == pendiente.autorId && p.animalId == animalId).toList();
-    await almacen.guardar(pendiente);
-    _avisar();
-    // Primero se envía la ficha o indicación de la que dependen los siguientes registros.
-    if (anteriores.isNotEmpty) return ultimoEstado = EstadoRegistro.guardadoEnDispositivo;
+    _enviandoDesdeFormulario.add(pendiente.id);
     try {
-      await enviar(datos);
-      pendiente
-        ..estado = EstadoRegistro.sincronizado
-        ..sincronizadoEn = DateTime.now();
       await almacen.guardar(pendiente);
       _avisar();
-      return ultimoEstado = EstadoRegistro.sincronizado;
-    } catch (error) {
-      if (sinConexion(error)) {
-        ultimoMotivoPendiente = error is ServidorNoDisponible
-            ? 'El servidor no está disponible por el momento.'
-            : 'No se pudo confirmar el envío por la conexión.';
-        pendiente.error = ultimoMotivoPendiente;
+      // Primero se envía la ficha o indicación de la que dependen los siguientes registros.
+      if (anteriores.isNotEmpty) return ultimoEstado = EstadoRegistro.guardadoEnDispositivo;
+      try {
+        await enviar(datos);
+        pendiente
+          ..estado = EstadoRegistro.sincronizado
+          ..sincronizadoEn = DateTime.now();
         await almacen.guardar(pendiente);
-        return ultimoEstado = EstadoRegistro.guardadoEnDispositivo;
+        _avisar();
+        return ultimoEstado = EstadoRegistro.sincronizado;
+      } catch (error) {
+        if (sinConexion(error)) {
+          ultimoMotivoPendiente = error is ServidorNoDisponible
+              ? 'El servidor no está disponible por el momento.'
+              : 'No se pudo confirmar el envío por la conexión.';
+          pendiente.error = ultimoMotivoPendiente;
+          await almacen.guardar(pendiente);
+          return ultimoEstado = EstadoRegistro.guardadoEnDispositivo;
+        }
+        // 9. Con conexión y datos rechazados: no se guarda nada; la pantalla muestra el error para corregirlo.
+        await almacen.borrar(pendiente.id);
+        _avisar();
+        rethrow;
       }
-      // 9. Con conexión y datos rechazados: no se guarda nada; la pantalla muestra el error para corregirlo.
-      await almacen.borrar(pendiente.id);
-      _avisar();
-      rethrow;
+    } finally {
+      _enviandoDesdeFormulario.remove(pendiente.id);
     }
   }
 
@@ -258,6 +265,8 @@ class Sincronizacion {
     try {
       for (final pendiente in await almacen.todos()) {
         if (!pendiente.porEnviar || pendiente.autorId != cuenta) continue;
+        // Se mantiene el orden: los registros posteriores pueden depender de este.
+        if (_enviandoDesdeFormulario.contains(pendiente.id)) break;
         final http.Response respuesta;
         try {
           respuesta = await pendiente.ejecutar(api);
