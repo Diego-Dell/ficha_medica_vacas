@@ -9,14 +9,19 @@ import '../../screens/trabajador/cuidados_hoy_screen.dart';
 import '../../screens/veterinario/seguimiento_veterinario_screen.dart';
 import '../observer/avisos.dart';
 
-// 1. Patrón Factory: crea la pantalla de inicio según el rol, sin que el login ni Mis granjas conozcan los roles.
+// 1. Patrón Factory: crea la pantalla de inicio según el rol, sin que el login tenga que construir los paneles.
 abstract final class InicioPorRol {
   // 2. Nombre de la ruta de inicio, para volver a ella.
   static const ruta = 'inicio';
 
   // 3. El administrador va a su panel; sin confirmar, a la revisión.
-  static Widget crear(Vinculo vinculo) {
-    if (Granjas.instance.sesionAdministradora) return AdministracionScreen(granja: vinculo.granja);
+  static Widget crear([Vinculo? vinculo]) {
+    if (Granjas.instance.sesionAdministradora) {
+      return AdministracionScreen(granja: vinculo?.granja);
+    }
+    if (vinculo == null) {
+      throw StateError('Se requiere un vínculo para ingresar a una granja.');
+    }
     if (!vinculo.granja.confirmada) return GranjaRevisionScreen(granja: vinculo.granja);
     return switch (vinculo.rol) {
       RolMiembro.dueno => const MiGranjaScreen(),
@@ -26,15 +31,16 @@ abstract final class InicioPorRol {
   }
 
   // 4. Guarda granja y rol y abre el inicio sobre el login.
-  static void entrar(BuildContext context, Vinculo vinculo) {
-    if (vinculo.granja.confirmada && !Granjas.instance.sesionAdministradora) {
+  static void entrar(BuildContext context, [Vinculo? vinculo]) {
+    final pantalla = crear(vinculo);
+    if (vinculo != null && vinculo.granja.confirmada && !Granjas.instance.sesionAdministradora) {
       Granjas.instance.seleccionar(vinculo);
       // 4.1. Recordatorios de vacunas, controles, fin de tratamientos y retiro de leche.
       Avisos.instance.actualizarEnSegundoPlano();
     }
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(settings: const RouteSettings(name: ruta), builder: (_) => crear(vinculo)),
+      MaterialPageRoute(settings: const RouteSettings(name: ruta), builder: (_) => pantalla),
       (ruta) => ruta.isFirst,
     );
   }

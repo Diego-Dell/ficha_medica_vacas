@@ -216,6 +216,9 @@ void main() {
       runsa: 'TEST',
       documento: 'terreno.pdf',
     );
+    final inicioGlobal = InicioPorRol.crear();
+    expect(inicioGlobal, isA<AdministracionScreen>());
+    expect((inicioGlobal as AdministracionScreen).granja, isNull);
     final pantalla = InicioPorRol.crear((
       granja: granja,
       rol: RolMiembro.dueno,
@@ -226,6 +229,7 @@ void main() {
       url: 'https://prueba.supabase.co/auth/v1',
       autoRefreshToken: false,
     );
+    expect(() => InicioPorRol.crear(), throwsStateError);
     expect(
       InicioPorRol.crear((granja: granja, rol: RolMiembro.dueno)),
       isA<GranjaRevisionScreen>(),

@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../logic/granjas.dart';
 import '../../logic/sesion.dart';
 import '../../logic/sincronizacion.dart';
-import '../administrador/administracion_screen.dart';
 import '../../widgets/vetlink.dart';
 import '../../patrones/factory/inicio_por_rol.dart';
 import 'crear_cuenta_screen.dart';
@@ -155,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final administrador = await Granjas.instance.esAdministrador(soloCopia: reanudar);
       if (!mounted) return;
       if (administrador) {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const AdministracionScreen()));
+        InicioPorRol.entrar(context);
         return;
       }
 

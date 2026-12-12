@@ -6,7 +6,7 @@ Cada carpeta junta los participantes de un patrón. Singleton y Facade están en
 | --- | --- | --- |
 | Singleton | `lib/logic/*.dart` | Una sola sesión, granja actual y cola de sincronización para toda la app |
 | Facade | `lib/logic/*.dart` | Las pantallas piden "guardar ficha" sin conocer Supabase, la API ni SQLite |
-| Factory | `factory/` | Abrir el inicio correcto según el rol sin que el login conozca los roles |
+| Factory | `factory/` | Centralizar la elección de la pantalla de inicio según la sesión y el rol |
 | Builder | `builder/` | Armar el mismo reporte en PDF o en Excel con los mismos pasos |
 | Command | `command/` | Guardar operaciones sin conexión y ejecutarlas cuando vuelve la red |
 | Observer | `observer/` | Avisar a recordatorios y pantallas cuando cambian los avisos sanitarios |
@@ -19,7 +19,7 @@ Cada carpeta junta los participantes de un patrón. Singleton y Facade están en
 
 ## Factory
 
-- `factory/inicio_por_rol.dart`: `InicioPorRol.crear(vinculo)` devuelve el panel del administrador, la granja en revisión, Mi granja, el panel del veterinario o el del trabajador.
+- `factory/inicio_por_rol.dart`: `InicioPorRol.entrar(context)` abre el panel global de una sesión administrativa verificada. Los demás usuarios pasan un vínculo mediante `InicioPorRol.entrar(context, vinculo)`. En ambos casos `crear` elige la pantalla.
 
 ## Builder
 
