@@ -159,6 +159,7 @@ class Sesion {
   @visibleForTesting
   set auth(GoTrueClient cliente) {
     _auth = cliente;
+    _enlace = null;
     _nombreCuenta = null;
     _cuentaDelNombre = null;
     _alRecuperar = null;
@@ -194,6 +195,10 @@ class Sesion {
       // Una falta de conexión no impide continuar con el perfil guardado.
     }
   }
+
+  // Los enlaces de correo tienen prioridad sobre el inicio automático.
+  bool get puedeReanudar => iniciada && _enlace == null && !_recuperacionDetectada &&
+      !_recuperacionPendiente && !_confirmacionPendiente && !_invitacionPendiente && _falloPendiente == null;
 
   bool get iniciada => _auth?.currentSession != null;
   Granja? granjaRegistrada;

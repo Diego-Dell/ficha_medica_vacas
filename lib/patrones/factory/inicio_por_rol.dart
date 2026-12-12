@@ -40,8 +40,21 @@ abstract final class InicioPorRol {
     }
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(settings: const RouteSettings(name: ruta), builder: (_) => pantalla),
+      _RutaInicio(settings: const RouteSettings(name: ruta), builder: (_) => pantalla),
       (ruta) => ruta.isFirst,
     );
+  }
+}
+
+// Atrás en el panel principal queda a cargo de Android. Los menús y las
+// pantallas secundarias conservan su navegación, y cerrar sesión usa popUntil.
+class _RutaInicio extends MaterialPageRoute<void> {
+  _RutaInicio({required super.builder, required super.settings});
+
+  @override
+  RoutePopDisposition get popDisposition {
+    final accion = super.popDisposition;
+    if (willHandlePopInternally || accion != RoutePopDisposition.pop) return accion;
+    return RoutePopDisposition.bubble;
   }
 }

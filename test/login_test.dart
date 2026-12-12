@@ -339,6 +339,25 @@ void main() {
     expect(find.text('Por confirmar'), findsNWidgets(2));
   });
 
+  testWidgets('restaura el panel administrativo y Atrás no descubre el login', (tester) async {
+    final auth = cliente((pedido) async =>
+        pedido.url.path.endsWith('logout') ? http.Response('', 204) : sesionValida());
+    Sesion.instance.auth = auth;
+    await auth.signInWithPassword(email: correo, password: 'clave');
+    simularDatos({'es_administrador': true, 'granjas': []});
+    await tester.pumpWidget(const FichaMedicaApp());
+    expect(find.text('Iniciar sesión'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdministracionScreen), findsOneWidget);
+    expect(await navegador.currentState!.maybePop(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdministracionScreen), findsOneWidget);
+    await tocar(tester, 'Cerrar sesión');
+    await tester.pumpAndSettle();
+    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(Sesion.instance.iniciada, isFalse);
+  });
+
   testWidgets('cerrar sesión de administrador quita la opción de continuar y borra la contraseña', (tester) async {
     Sesion.instance.auth = cliente((pedido) async =>
         pedido.url.path.endsWith('logout') ? http.Response('', 204) : sesionValida());

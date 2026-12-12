@@ -90,7 +90,7 @@ void main() {
     auth.dispose();
   });
 
-  testWidgets('Continúa la sesión guardada sin otra autenticación y usando las granjas descargadas', (tester) async {
+  testWidgets('Reanuda automáticamente sin red con las granjas descargadas y sin otra autenticación', (tester) async {
     var autenticaciones=0;
     Sesion.instance.auth=await _sesion(alAutenticar:()=>autenticaciones++);
     final almacen=AlmacenMemoria();
@@ -107,13 +107,7 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(theme:temaVetLink(),home:const LoginScreen()));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continuar con mi sesión'));
-    await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Continuar con mi sesión'));
-      await Future<void>.delayed(const Duration(milliseconds:50));
-    });
-    await tester.pumpAndSettle();
+    expect(find.text('Continuar con mi sesión'),findsNothing);
     expect(find.byType(MiGranjaScreen),findsOneWidget,
       reason:tester.widgetList<Text>(find.byType(Text)).map((t)=>t.data).join(' | '));
     expect(autenticaciones,1);

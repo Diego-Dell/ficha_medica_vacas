@@ -140,6 +140,10 @@ class _AdministracionScreenState extends State<AdministracionScreen> {
                   onPressed: _recargar,
                   child: const Text('Reintentar'),
                 ),
+                TextButton(
+                  onPressed: widget.alCerrarSesion ?? () => cerrarSesion(context),
+                  child: const Text('Cerrar sesión'),
+                ),
               ],
             );
           }

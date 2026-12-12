@@ -28,11 +28,13 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _enviando = false;
   StreamSubscription<AuthState>? _enlaces;
   bool _abriendoInvitacion = false;
+  bool _restaurando = false;
 
   @override
   void initState() {
     super.initState();
 
+    _restaurando = Sesion.instance.puedeReanudar;
     // 1. Si la app se abre desde el enlace de confirmación, entra directo a la cuenta ya confirmada.
     _enlaces = Sesion.instance.alAbrirEnlace(
       // El login sigue montado detrás del panel. Al salir, actualiza el formulario.
@@ -63,6 +65,18 @@ class _LoginScreenState extends State<LoginScreen> {
         WidgetsBinding.instance.ensureVisualUpdate();
       },
     );
+    if (_restaurando) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        try {
+          if (Sesion.instance.puedeReanudar && ModalRoute.of(context)?.isCurrent == true) {
+            await _entrar(reanudar: true);
+          }
+        } finally {
+          if (mounted) setState(() => _restaurando = false);
+        }
+      });
+    }
   }
 
   @override
@@ -146,19 +160,16 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => _enviando = false);
   }
 
-  Future<void> _continuarSesion() async {
-    if (_enviando || !Sesion.instance.iniciada) return;
-    setState(() => _enviando = true);
-    await _entrar(reanudar: true);
-    if (mounted) setState(() => _enviando = false);
-  }
-
   Future<void> _entrar({bool reanudar = false}) async {
     try {
+      final cuenta = Sesion.instance.id;
+      bool vigente() => Sesion.instance.id == cuenta &&
+          (!reanudar || (Sesion.instance.puedeReanudar && ModalRoute.of(context)?.isCurrent == true));
       await Sesion.instance.actualizarNombre(soloCopia: reanudar);
+      if (!mounted || !vigente()) return;
       // 1. El administrador técnico no necesita pertenecer a una granja.
-      final administrador = await Granjas.instance.esAdministrador(soloCopia: reanudar);
-      if (!mounted) return;
+      final administrador = await Granjas.instance.esAdministrador();
+      if (!mounted || !vigente()) return;
       if (administrador) {
         InicioPorRol.entrar(context);
         return;
@@ -171,8 +182,8 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       // 3. Busca las granjas de la cuenta.
-      final vinculos = await Granjas.instance.misVinculos(soloCopia: reanudar);
-      if (!mounted) return;
+      final vinculos = await Granjas.instance.misVinculos();
+      if (!mounted || !vigente()) return;
 
       // 4. Avisa si la cuenta todavía no tiene granjas.
       if (vinculos.isEmpty) {
@@ -212,6 +223,9 @@ class _LoginScreenState extends State<LoginScreen> {
   // 4. Bienvenida e inicio de sesión en una sola pantalla: foto, marca y formulario.
   @override
   Widget build(BuildContext context) {
+    if (_restaurando) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final tema = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: colorFondo,
@@ -332,11 +346,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         texto: _enviando ? 'Ingresando...' : 'Iniciar sesión',
                         alPresionar: _enviando ? null : _ingresar,
                       ),
-                      if (Sesion.instance.iniciada)
-                        BotonSecundario(
-                          texto: 'Continuar con mi sesión',
-                          alPresionar: _enviando ? null : _continuarSesion,
-                        ),
                       BotonSecundario(
                         texto: 'Registrar granja y cuenta',
                         alPresionar: () =>
