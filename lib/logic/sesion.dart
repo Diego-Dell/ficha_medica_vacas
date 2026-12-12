@@ -417,6 +417,7 @@ class Sesion {
   /// 12. Avisa cuando el enlace de confirmación abre la app o cuando un enlace del correo ya no sirve (patrón Observer).
   StreamSubscription<AuthState>? alAbrirEnlace({
     required VoidCallback alConfirmar,
+    required VoidCallback alCerrarSesion,
     required ValueChanged<String> alFallar,
     VoidCallback? alInvitar,
   }) {
@@ -436,6 +437,10 @@ class Sesion {
     if (pendiente != null) alFallar(pendiente);
     return _auth?.onAuthStateChange.listen(
       (estado) {
+        if (estado.event == AuthChangeEvent.signedOut) {
+          alCerrarSesion();
+          return;
+        }
         if (estado.event != AuthChangeEvent.signedIn || _enlace != 'confirmar') return;
         _confirmarEnlace();
       },

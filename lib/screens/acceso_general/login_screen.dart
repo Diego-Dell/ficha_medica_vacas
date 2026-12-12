@@ -35,6 +35,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
     // 1. Si la app se abre desde el enlace de confirmación, entra directo a la cuenta ya confirmada.
     _enlaces = Sesion.instance.alAbrirEnlace(
+      // El login sigue montado detrás del panel. Al salir, actualiza el formulario.
+      alCerrarSesion: () {
+        if (!mounted) return;
+        _contrasena.clear();
+        setState(() => _enviando = false);
+      },
       alInvitar: () {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _abrirInvitacion();

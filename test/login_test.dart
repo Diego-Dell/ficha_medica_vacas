@@ -339,6 +339,20 @@ void main() {
     expect(find.text('Por confirmar'), findsNWidgets(2));
   });
 
+  testWidgets('cerrar sesión de administrador quita la opción de continuar y borra la contraseña', (tester) async {
+    Sesion.instance.auth = cliente((pedido) async =>
+        pedido.url.path.endsWith('logout') ? http.Response('', 204) : sesionValida());
+    simularDatos({'es_administrador': true, 'granjas': []});
+    await ingresar(tester, 'clave');
+    expect(find.byType(AdministracionScreen), findsOneWidget);
+    await tocar(tester, 'Cerrar sesión');
+    await tester.pumpAndSettle();
+    expect(Sesion.instance.iniciada, isFalse);
+    expect(find.text('Bienvenido a VetLink'), findsOneWidget);
+    expect(find.text('Continuar con mi sesión'), findsNothing);
+    expect(tester.widget<TextFormField>(find.byType(TextFormField).at(1)).controller!.text, isEmpty);
+  });
+
   testWidgets('si no se puede verificar el rol no abre ningún panel', (tester) async {
     Sesion.instance.auth = cliente((_) async => sesionValida());
     simularDatos(const {}, errorAlGuardar: '42501');
