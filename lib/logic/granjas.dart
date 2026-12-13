@@ -11,7 +11,7 @@ import 'validaciones.dart';
 typedef Vinculo = ({Granja granja, RolMiembro rol});
 typedef Resumen = ({int miembros, int pendientes});
 
-/// 1. Da un único acceso a los datos de las granjas (Singleton) y esconde las consultas de Supabase detrás de métodos simples (Facade).
+/// 1. Da un único acceso a los datos de las granjas (Singleton) y esconde las consultas de la API de Render detrás de métodos simples (Facade).
 class Granjas {
   Granjas._();
   static final instance = Granjas._();

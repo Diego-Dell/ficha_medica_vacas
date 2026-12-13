@@ -12,7 +12,7 @@ import 'granjas.dart';
 import 'validaciones.dart';
 
 // 1. Acceso único a las fichas del ganado (Singleton + Facade).
-//    Con API_URL configurada usa la API web (ASP.NET Core en Render); si no, Supabase directo.
+//    Las fichas siempre pasan por la API. SQLite conserva la copia y los cambios pendientes.
 class Fichas {
   Fichas._();
   static final instance = Fichas._();
@@ -33,46 +33,28 @@ class Fichas {
 
   void conectar(SupabaseClient valor) => _cliente = valor;
 
-  bool get _conApi => _api.isNotEmpty;
-
-  SupabaseClient get _db {
-    final cliente = _cliente;
-    if (cliente == null) throw Exception('La app no está configurada');
-    return cliente;
-  }
-
   // 3. Fichas de la granja actual, con o sin las dadas de baja.
   Future<List<Animal>> deLaGranja({bool conBajas = false}) async {
-    if (_conApi) {
-      // RF-07: con red guarda la lista en el celular; sin red usa la última copia.
-      final granja = Granjas.instance.actual.id;
-      final filas = await Sincronizacion.instance.leer('fichas/$granja',
-          () async => jsonDecode((await _pedir('GET', '', consulta: {'granjaId': granja})).body)) as List;
-      final visibles = await _conPendientes(filas);
-      final animales = [for (final fila in visibles) Animal.desdeApi(fila)];
-      return conBajas ? animales : animales.where((a) => !a.deBaja).toList();
-    }
-    var consulta = _db.from('fichas_bovinas').select().eq('granja_id', Granjas.instance.actual.id);
-    if (!conBajas) consulta = consulta.isFilter('fecha_baja', null);
-    final filas = await consulta.order('identificacion');
-    return filas.map(Animal.fromMap).toList();
+    // RF-07: con red guarda la lista en el celular; sin red usa la última copia.
+    final granja = Granjas.instance.actual.id;
+    final filas = await Sincronizacion.instance.leer('fichas/$granja',
+        () async => jsonDecode((await _pedir('GET', '', consulta: {'granjaId': granja})).body)) as List;
+    final visibles = await _conPendientes(filas);
+    final animales = [for (final fila in visibles) Animal.desdeApi(fila)];
+    return conBajas ? animales : animales.where((a) => !a.deBaja).toList();
   }
 
   // 4. Animales activos: los que admiten nuevos registros.
   Future<List<Animal>> activos() => deLaGranja();
 
   Future<Animal> porId(String id) async {
-    if (_conApi) {
-      final filas = await deLaGranja(conBajas: true);
-      return filas.firstWhere((a) => a.id == id);
-    }
-    return Animal.fromMap(await _db.from('fichas_bovinas').select().eq('id', id).single());
+    final filas = await deLaGranja(conBajas: true);
+    return filas.firstWhere((a) => a.id == id);
   }
 
   // RF-07: altas, cambios de etapa, edición y baja usan la misma cola durable.
   Future<String?> crear(Animal animal) => _guardar(
     api: () => _escribir('Ficha', 'POST', '', animal, {...animal.paraApi(), 'granjaId': Granjas.instance.actual.id}, nueva: true),
-    supabase: () => _db.from('fichas_bovinas').insert({...animal.datosGenerales(), 'granja_id': Granjas.instance.actual.id}),
   );
 
   Future<String?> actualizar(Animal animal) async {
@@ -84,7 +66,6 @@ class Fichas {
     }
     return _guardar(
       api: () => _escribir('Edición de ficha', 'PUT', '/${animal.id}', animal, {...animal.paraApi(), 'version': animal.version}),
-      supabase: () => _db.from('fichas_bovinas').update(animal.datosGenerales()).eq('id', animal.id),
     );
   }
 
@@ -94,7 +75,6 @@ class Fichas {
     }
     return _guardar(
       api: () => _escribir('Etapa de ficha', 'PATCH', '/${animal.id}/etapa', animal, {'etapa': etapa.etiqueta, 'version': animal.version}),
-      supabase: () => _db.from('fichas_bovinas').update({'etapa': etapa.name}).eq('id', animal.id),
     );
   }
 
@@ -107,7 +87,6 @@ class Fichas {
     return _guardar(
       api: () => _escribir('Baja de ficha', 'DELETE', '/${animal.id}', animal,
         {'version': animal.version}, consulta: {'motivo': motivo.trim(), 'fecha': dia, 'version': '${animal.version}'}),
-      supabase: () => _db.from('fichas_bovinas').update({'fecha_baja': dia, 'motivo_baja': motivo.trim()}).eq('id', animal.id),
     );
   }
 
@@ -163,9 +142,9 @@ class Fichas {
   }
 
   // 8. Devuelve null o el mensaje de error.
-  Future<String?> _guardar({required Future<Object?> Function() api, required Future<void> Function() supabase}) async {
+  Future<String?> _guardar({required Future<Object?> Function() api}) async {
     try {
-      await (_conApi ? api() : supabase());
+      await api();
       return null;
     } on ErrorApi catch (e) {
       return switch (e.estado) {
@@ -174,12 +153,6 @@ class Fichas {
         409 => 'La ficha cambió. Actualizá sus datos antes de volver a guardar',
         400 when e.cuerpo.contains('ya existe') => 'Ya existe un animal con esa identificación en esta granja',
         400 => _mensajeValidacion(e.cuerpo),
-        _ => 'No se pudo guardar la ficha',
-      };
-    } on PostgrestException catch (e) {
-      return switch (e.code) {
-        '23505' => 'Ya existe un animal con esa identificación en esta granja',
-        '42501' => 'Tu rol no permite este cambio',
         _ => 'No se pudo guardar la ficha',
       };
     } on Exception {

@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/granja.dart';
 import '../patrones/observer/avisos.dart';
 import 'fichas.dart';
+import 'datos_render.dart';
 import 'clinica.dart';
 import 'tratamientos.dart';
 import 'granjas.dart';
@@ -86,8 +87,9 @@ class Sesion {
       authOptions: FlutterAuthClientOptions(detectSessionInUriPredicate: recordarEnlace),
     );
     _auth = Supabase.instance.client.auth;
-    _datos = Supabase.instance.client;
-    Granjas.instance.conectar(Supabase.instance.client);
+    // El SDK genera las solicitudes de datos, pero su destino es exclusivamente Render.
+    _datos = DatosRender.cliente(_clavePublica, () async => (await _auth?.getSession())?.accessToken);
+    Granjas.instance.conectar(_datos!);
     Fichas.instance.conectar(Supabase.instance.client);
     Clinica.instance.conectar(Supabase.instance.client);
     Tratamientos.instance.conectar(Supabase.instance.client);
@@ -217,7 +219,7 @@ class Sesion {
   /// 4.1. Pregunta a la base si hay una cuenta con ese correo, sin iniciar sesión (función estado_cuenta).
   ///      Devuelve 'activa', 'sin_confirmar', 'desactivada' o 'no_existe'; null si no se pudo saber.
   Future<String?> estadoCuenta(String correo) async {
-    final url = urlPrueba ?? _url;
+    final url = urlPrueba ?? (_url.isEmpty ? '' : DatosRender.base);
     if (url.isEmpty) return null;
     final cliente = consultaCliente ?? http.Client();
     try {
@@ -225,7 +227,6 @@ class Sesion {
           .post(Uri.parse('$url/rest/v1/rpc/estado_cuenta'),
               headers: {
                 'apikey': _clavePublica,
-                'Authorization': 'Bearer $_clavePublica',
                 'Content-Type': 'application/json',
               },
               body: jsonEncode({'p_correo': correo.trim()}))
@@ -280,9 +281,8 @@ class Sesion {
       Documentos.tipo(Documentos.nombre(granja.documento), bytes);
       final cliente = registroCliente ?? http.Client();
       try {
-        final pedido = http.MultipartRequest('POST', Uri.parse('$_url/functions/v1/registrar-granja'))
+        final pedido = http.MultipartRequest('POST', Uri.parse('${DatosRender.base}/functions/v1/registrar-granja'))
           ..headers['apikey'] = _clavePublica
-          ..headers['Authorization'] = 'Bearer $_clavePublica'
           ..fields.addAll({'correo': correo.trim(), 'contrasena': contrasena,
             'nombre': granja.dueno, 'granja': granja.nombre,
             'superficie': granja.superficie.toString(), 'runsa': granja.runsa})

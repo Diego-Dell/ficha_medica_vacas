@@ -119,8 +119,8 @@ void main() {
     expect(find.text('De baja'), findsOneWidget);
     expect(find.text('3 coincidencias · 2 activas · 1 de baja'), findsOneWidget);
     final consulta = pedidos.single.url.queryParameters;
-    expect(consulta['granja_id'], 'eq.g1');
-    expect(consulta.containsKey('fecha_baja'), isFalse);
+    expect(consulta['granjaId'], 'g1');
+    expect(consulta.containsKey('fechaBaja'), isFalse);
 
     await tester.enterText(find.byType(TextField).first, 'luc');
     await tester.pump();
@@ -200,13 +200,14 @@ void main() {
     await etapa(tester, 'Ternera');
     await tocar(tester, 'Guardar ficha');
     expect(cuerpo(pedidos, 'POST'), {
+      'id': isNotEmpty,
       'identificacion': '0950',
       'nombre': null,
       'raza': null,
-      'etapa': 'ternera',
+      'etapa': 'Ternera',
       'nacimiento': null,
-      'nacimiento_estimado': false,
-      'granja_id': 'g1',
+      'nacimientoEstimado': false,
+      'granjaId': 'g1',
     });
     expect(find.text('Registro guardado'), findsOneWidget);
     expect(find.text('La información de Los Pinos se guardó correctamente.'), findsOneWidget);
@@ -228,9 +229,9 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(1), 'Lucerita');
     await tocar(tester, 'Guardar ficha');
-    expect(pedidos.singleWhere((p) => p.method == 'PATCH').url.queryParameters['id'], 'eq.f1');
-    expect(cuerpo(pedidos, 'PATCH')['nombre'], 'Lucerita');
-    expect(cuerpo(pedidos, 'PATCH').containsKey('fecha_baja'), isFalse);
+    expect(pedidos.singleWhere((p) => p.method == 'PUT').url.path, '/api/fichasbovinas/f1');
+    expect(cuerpo(pedidos, 'PUT')['nombre'], 'Lucerita');
+    expect(cuerpo(pedidos, 'PUT').containsKey('fechaBaja'), isFalse);
   });
 
   testWidgets('Veterinario edita solo etapa y conserva los demás datos', (tester) async {
@@ -242,7 +243,7 @@ void main() {
     expect(find.byType(TextFormField), findsNothing);
     await etapa(tester, 'Vaquilla');
     await tocar(tester, 'Guardar etapa');
-    expect(cuerpo(pedidos, 'PATCH'), {'etapa': 'vaquilla'});
+    expect(cuerpo(pedidos, 'PATCH'), {'etapa': 'Vaquilla', 'version': 1});
     expect(find.text('Registro guardado'), findsOneWidget);
   });
 
@@ -255,8 +256,8 @@ void main() {
     await etapa(tester, 'Vaquilla');
     await tester.enterText(find.byType(TextFormField).at(1), 'Lucerita');
     await tocar(tester, 'Guardar ficha');
-    expect(cuerpo(pedidos, 'PATCH')['etapa'], 'vaca');
-    expect(cuerpo(pedidos, 'PATCH')['nombre'], 'Lucerita');
+    expect(cuerpo(pedidos, 'PUT')['etapa'], 'Vaca');
+    expect(cuerpo(pedidos, 'PUT')['nombre'], 'Lucerita');
     expect(find.text('Registro guardado'), findsOneWidget);
   });
 
@@ -286,13 +287,13 @@ void main() {
     expect(find.text('¿Confirmar la baja?'), findsOneWidget);
     expect(find.textContaining('Lucera · 0842 · Los Pinos'), findsOneWidget);
     await tocar(tester, 'Cancelar');
-    expect(pedidos.where((p) => p.method == 'PATCH'), isEmpty);
+    expect(pedidos.where((p) => p.method == 'DELETE'), isEmpty);
 
     await tocar(tester, 'Confirmar baja');
     await tocar(tester, 'Sí, dar de baja');
-    final datos = cuerpo(pedidos, 'PATCH');
-    expect(datos['motivo_baja'], 'Venta del animal');
-    expect(datos['fecha_baja'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+    final datos = pedidos.singleWhere((p) => p.method == 'DELETE').url.queryParameters;
+    expect(datos['motivo'], 'Venta del animal');
+    expect(datos['fecha'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
     expect(find.text('Baja del animal'), findsNothing);
     expect(find.text('inicio'), findsOneWidget);
   });

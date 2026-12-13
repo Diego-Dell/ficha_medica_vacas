@@ -13,9 +13,9 @@ void main() {
 
   void preparar(String estado) {
     enviados = [];
-    Sesion.instance.urlPrueba = 'https://prueba.supabase.co';
+    Sesion.instance.urlPrueba = 'https://api.prueba/api/datos';
     Sesion.instance.consultaCliente = MockClient((pedido) async {
-      expect(pedido.url.path, '/rest/v1/rpc/estado_cuenta');
+      expect(pedido.url.path, '/api/datos/rest/v1/rpc/estado_cuenta');
       expect(jsonDecode(pedido.body), {'p_correo': 'ana@ejemplo.com'});
       return http.Response(jsonEncode(estado), 200);
     });
@@ -77,7 +77,7 @@ void main() {
 
   test('Si la base no responde, se mantiene el envío normal', () async {
     enviados = [];
-    Sesion.instance.urlPrueba = 'https://prueba.supabase.co';
+    Sesion.instance.urlPrueba = 'https://api.prueba/api/datos';
     Sesion.instance.consultaCliente = MockClient((_) async => http.Response('{"code":"PGRST202"}', 404));
     Sesion.instance.auth = GoTrueClient(
       url: 'https://prueba.supabase.co/auth/v1',

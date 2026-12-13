@@ -126,6 +126,20 @@ void simularDatos(
     return http.Response(jsonEncode(datos), 200, headers: {'content-type': 'application/json'});
   }), token: () => 'sesion-simulada');
   Fichas.instance.cliente = cliente;
+  Fichas.instance.usarApi('https://api.prueba', MockClient((pedido) async {
+    if (sinRed) throw http.ClientException('sin red');
+    pedidos?.add(pedido);
+    if (pedido.method != 'GET') {
+      if (errorAlGuardar == '23505') return http.Response('ya existe', 400);
+      if (errorAlGuardar != null) return http.Response('', 403);
+      return http.Response('{}', 200);
+    }
+    final filas = (tablas['fichas_bovinas'] as List? ?? []).cast<Map>();
+    return http.Response.bytes(utf8.encode(jsonEncode([for (final f in filas) {
+      ...f, 'fechaBaja': f['fecha_baja'], 'motivoBaja': f['motivo_baja'],
+      'nacimientoEstimado': f['nacimiento_estimado'],
+    }])), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+  }));
 }
 
 /// 2. Deja a la persona trabajando en Los Pinos con el rol indicado.
