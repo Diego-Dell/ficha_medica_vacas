@@ -477,6 +477,9 @@ void main() {
     simularDatos({'es_administrador': true});
 
     await abrir(tester, const OperacionesGranjaScreen(granja: losPinos));
+    expect(find.byType(Acceso), findsNWidgets(11));
+    expect(find.text('Gestionar ganado'), findsOneWidget);
+    expect(find.text('Historial'), findsNothing);
     expect(find.text('Los reportes se habilitarán al integrar RF-08 del equipo.'), findsNothing);
     expect(find.text('Reportes'), findsOneWidget);
 

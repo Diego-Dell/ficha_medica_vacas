@@ -112,11 +112,6 @@ class _OperacionesGranjaScreenState extends State<OperacionesGranjaScreen> {
                     alPresionar: () => _abrir(const AplicacionScreen()),
                   ),
                   Acceso(
-                    titulo: 'Historial',
-                    icono: 'ficha',
-                    alPresionar: () => _abrir(const GanadoScreen()),
-                  ),
-                  Acceso(
                     titulo: 'Avisos',
                     icono: 'avisos',
                     alPresionar: () => _abrir(const AvisosScreen()),
