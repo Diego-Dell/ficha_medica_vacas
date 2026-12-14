@@ -239,6 +239,8 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
     if (mounted) Navigator.pop(context, true);
   }
 
+  String get _operacion => widget.finalizar ? 'finalización' : 'modificación';
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_guardando,
@@ -249,7 +251,9 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
           ? 'Modificar tratamiento'
           : 'Tratamiento',
       subtitulo: widget.finalizar
-          ? 'Registrá el cierre de la indicación.'
+          ? 'Registrá cuándo y por qué terminó el tratamiento.'
+          : widget.anterior != null
+          ? 'Indicá qué cambió en el tratamiento y por qué.'
           : 'Indicá el tratamiento para una atención del animal.',
       encabezado: EncabezadoVetLink(
         granja: Granjas.instance.actual.nombre,
@@ -275,19 +279,19 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
                 const SizedBox(height: 16),
                 if (widget.anterior != null) ...[
                   AvisoVetLink(
-                    titulo: 'La indicación anterior se conserva.',
+                    titulo: 'Se conservará el historial del tratamiento.',
                     texto: widget.finalizar
-                        ? 'Se guardarán la fecha y el motivo de cierre.'
-                        : 'Al guardar, se cerrará la anterior y se creará una nueva indicación.',
+                        ? 'La indicación dejará de estar vigente.'
+                        : 'La nueva indicación reemplazará a la anterior, que quedará en el historial.',
                   ),
                   FechaIndicacion(
-                    etiqueta: 'Fecha de cierre *',
+                    etiqueta: 'Fecha de $_operacion *',
                     fecha: _fin,
                     maxima: DateUtils.dateOnly(DateTime.now()),
                     alCambiar: (v) => setState(() => _fin = v),
                   ),
                   TextoIndicacion(
-                    etiqueta: 'Motivo de cierre *',
+                    etiqueta: 'Motivo de $_operacion *',
                     controlador: _motivo,
                     maximo: 500,
                     lineas: 2,
@@ -366,6 +370,8 @@ class _TratamientoScreenState extends State<TratamientoScreen> {
                       ? 'Guardando…'
                       : widget.finalizar
                       ? 'Finalizar tratamiento'
+                      : widget.anterior != null
+                      ? 'Guardar cambios'
                       : 'Guardar tratamiento',
                   alPresionar: _guardando ? null : _guardar,
                 ),

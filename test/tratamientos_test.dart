@@ -348,11 +348,13 @@ void main() {
         tester,
         TratamientoScreen(animal: lucera, anterior: anterior),
       );
+      expect(find.text('Fecha de modificación *'), findsOneWidget);
+      expect(find.text('Motivo de modificación *'), findsOneWidget);
       final campos = find.byType(TextFormField);
       await tester.enterText(campos.at(0), 'Ajuste de indicación');
       await tester.ensureVisible(campos.at(2));
       await tester.enterText(campos.at(2), '1,5');
-      await tocar(tester, 'Guardar tratamiento');
+      await tocar(tester, 'Guardar cambios');
       expect(find.text('Registro guardado'), findsOneWidget);
       expect(datos.tratamientos.length, 2);
       expect(datos.tratamientos.first['dosis'], 2.5);
@@ -364,6 +366,8 @@ void main() {
         tester,
         TratamientoScreen(animal: lucera, anterior: nueva, finalizar: true),
       );
+      expect(find.text('Fecha de finalización *'), findsOneWidget);
+      expect(find.text('Motivo de finalización *'), findsOneWidget);
       await tester.enterText(
         find.byType(TextFormField),
         'Tratamiento completado',

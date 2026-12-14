@@ -168,10 +168,10 @@ class Tratamientos {
           anterior.atencionId != atencion.id) {
         return 'La indicación ya no está vigente o pertenece a otra atención';
       }
-      final cierre = _validarCierre(anterior, fechaFin, motivoFin);
+      final cierre = _validarCierre(anterior, fechaFin, motivoFin, finalizar: false);
       if (cierre != null) return cierre;
       if (indicacion.inicio.isBefore(fechaFin!)) {
-        return 'La nueva indicación no puede comenzar antes del cierre anterior';
+        return 'La nueva indicación no puede comenzar antes de la fecha de modificación';
       }
     }
 
@@ -224,14 +224,16 @@ class Tratamientos {
   String? _validarCierre(
     Tratamiento anterior,
     DateTime? fecha,
-    String? motivo,
-  ) {
+    String? motivo, {
+    required bool finalizar,
+  }) {
+    final operacion = finalizar ? 'finalización' : 'modificación';
     if (fecha == null || (motivo?.trim().isEmpty ?? true)) {
-      return 'Ingresá la fecha y el motivo de cierre';
+      return 'Ingresá la fecha y el motivo de $operacion';
     }
     final hoy = _dia(DateTime.now());
     if (fecha.isBefore(anterior.inicio) || fecha.isAfter(hoy)) {
-      return 'El cierre debe estar entre el inicio y hoy';
+      return 'La fecha de $operacion debe estar entre el inicio del tratamiento y hoy';
     }
     if (motivo!.trim().length > 500) {
       return 'El motivo admite hasta 500 caracteres';
@@ -246,7 +248,7 @@ class Tratamientos {
     required String motivo,
   }) async {
     final error =
-        _permiso(animal) ?? _validarCierre(tratamiento, fecha, motivo);
+        _permiso(animal) ?? _validarCierre(tratamiento, fecha, motivo, finalizar: true);
     if (error != null) return error;
     if (!tratamiento.vigente || tratamiento.animalId != animal.id) {
       return 'La indicación ya no está vigente';
